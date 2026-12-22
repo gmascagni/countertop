@@ -5026,9 +5026,23 @@
 
   var slidesSinceRecycle = 0;
   var videosSinceRecycle = 0;
-  var RECYCLE_SLIDE_LIMIT = 120;
-  var RECYCLE_VIDEO_LIMIT = 12;
+  var RECYCLE_SLIDE_LIMIT = 80;
+  var RECYCLE_VIDEO_LIMIT = 8;
   var recycleInProgress = false;
+  var recycleFallbackTimer = null;
+  var lastSlideRenderedAt = 0;
+  var loadPhotosRetryTimer = null;
+  window.__khSoftReloadRequested = false;
+
+  // Global defensive guard so an unexpected JS error can never freeze the slideshow
+  window.onerror = function() {
+    if (inFrame && !recycleInProgress && photos.length > 0) {
+      setTimeout(function() {
+        if (inFrame && !recycleInProgress) showNextPhoto();
+      }, 2000);
+    }
+    return false;
+  };
 
   function saveFrameResumeState(resetPass) {
     try {
@@ -5050,41 +5064,90 @@
     } catch (e) {}
   }
 
-  window.prepareForWebViewRecycle = function() {
-    saveFrameResumeState(false);
-    clearSlideWatchdogs();
-    releaseFrameVideo();
-    clearImageElement(document.getElementById('frameImg1'));
-    clearImageElement(document.getElementById('frameImg2'));
-    clearImageElement(document.getElementById('frameBgBlur'));
-    if (photoTimer) { clearInterval(photoTimer); photoTimer = null; }
-  };
-
-  function triggerWebViewRecycle(resetPass) {
-    if (recycleInProgress) return true;
-    if (!(window.AndroidHub && window.AndroidHub.recycleWebView)) return false;
-    recycleInProgress = true;
-    saveFrameResumeState(resetPass);
-    clearSlideWatchdogs();
-    releaseFrameVideo();
-    clearImageElement(document.getElementById('frameImg1'));
-    clearImageElement(document.getElementById('frameImg2'));
-    clearImageElement(document.getElementById('frameBgBlur'));
-    if (photoTimer) { clearInterval(photoTimer); photoTimer = null; }
-    try {
-      window.AndroidHub.recycleWebView();
-      return true;
-    } catch (e) {
-      recycleInProgress = false;
-      return false;
+  function resumeInPlaceAfterFailedReload(resetPass) {
+    if (recycleFallbackTimer) { clearTimeout(recycleFallbackTimer); recycleFallbackTimer = null; }
+    recycleInProgress = false;
+    window.__khSoftReloadRequested = false;
+    slidesSinceRecycle = 0;
+    videosSinceRecycle = 0;
+    if (!inFrame || !photos.length) return;
+    if (resetPass || photoIdx >= photos.length) {
+      var lastShown = (slideHistory.length > 0 && slideHistory[slideHistory.length - 1].urls)
+        ? slideHistory[slideHistory.length - 1].urls[0] : null;
+      photos = shuffle(photos);
+      if (lastShown && photos.length > 2 && photos[0] === lastShown) {
+        var sw = photos[0];
+        photos[0] = photos[photos.length - 1];
+        photos[photos.length - 1] = sw;
+      }
+      photoIdx = 0;
     }
+    showNextPhoto();
+  }
+
+  function triggerSoftPageReload(resetPass) {
+    if (recycleInProgress) return true;
+    var hasNative = !!(window.AndroidHub && (window.AndroidHub.softReload || window.AndroidHub.recycleWebView));
+    if (!hasNative) return false;
+    recycleInProgress = true;
+    window.__khSoftReloadRequested = false;
+    saveFrameResumeState(resetPass);
+    // Keep the current photo visible on screen (NEVER blank to black!) while pre-flighting & reloading
+    clearSlideWatchdogs();
+    if (photoTimer) { clearInterval(photoTimer); photoTimer = null; }
+
+    // Hard 4-second safety fallback: if reload fails or stalls for any reason, resume slideshow in-place
+    if (recycleFallbackTimer) clearTimeout(recycleFallbackTimer);
+    recycleFallbackTimer = setTimeout(function() {
+      resumeInPlaceAfterFailedReload(resetPass);
+    }, 4000);
+
+    // Pre-flight local server health check so we NEVER navigate into a dead server
+    var hx = new XMLHttpRequest();
+    hx.open('GET', '/api/health?t=' + Date.now(), true);
+    hx.timeout = 2000;
+    hx.onreadystatechange = function() {
+      if (hx.readyState !== 4) return;
+      if (hx.status === 200) {
+        releaseFrameVideo();
+        try {
+          if (window.AndroidHub && window.AndroidHub.softReload) {
+            window.AndroidHub.softReload();
+          } else {
+            window.location.replace('/?r=' + Date.now());
+          }
+        } catch (e) {
+          resumeInPlaceAfterFailedReload(resetPass);
+        }
+      } else {
+        resumeInPlaceAfterFailedReload(resetPass);
+      }
+    };
+    hx.onerror = function() { resumeInPlaceAfterFailedReload(resetPass); };
+    hx.ontimeout = function() { resumeInPlaceAfterFailedReload(resetPass); };
+    try {
+      hx.send();
+    } catch (e) {
+      resumeInPlaceAfterFailedReload(resetPass);
+    }
+    return true;
   }
 
   function loadPhotos(cb, silentMerge) {
     var xhr = new XMLHttpRequest();
-    xhr.open('GET', '/api/photos', true);
+    xhr.open('GET', '/api/photos?t=' + Date.now(), true);
+    xhr.timeout = 15000;
+    var scheduleRetry = function() {
+      if (silentMerge || photos.length > 0) return;
+      if (loadPhotosRetryTimer) clearTimeout(loadPhotosRetryTimer);
+      loadPhotosRetryTimer = setTimeout(function() {
+        loadPhotosRetryTimer = null;
+        loadPhotos(cb, false);
+      }, 2500);
+    };
     xhr.onreadystatechange = function() {
-      if (xhr.readyState === 4 && xhr.status === 200) {
+      if (xhr.readyState !== 4) return;
+      if (xhr.status === 200) {
         try {
           var parsed = JSON.parse(xhr.responseText);
           var rawList = parsed.photos || [];
@@ -5135,6 +5198,11 @@
             return;
           }
 
+          if (filtered.length === 0) {
+            scheduleRetry();
+            return;
+          }
+
           photos = shuffle(filtered);
           photoIdx = 0;
           slideHistory = [];
@@ -5149,10 +5217,20 @@
           }
           document.getElementById('photoCountLabel').textContent = photos.length + ' items • Tap to launch';
           if (cb) cb();
-        } catch (e) {}
+        } catch (e) {
+          scheduleRetry();
+        }
+      } else {
+        scheduleRetry();
       }
     };
-    xhr.send();
+    xhr.onerror = scheduleRetry;
+    xhr.ontimeout = scheduleRetry;
+    try {
+      xhr.send();
+    } catch (e) {
+      scheduleRetry();
+    }
   }
 
   var photoDims = {};
@@ -5370,11 +5448,26 @@
     releaseFrameVideo();
     clearImageElement(blurBg);
 
+    img1.onerror = function() {
+      if (inFrame && myGen === photoGen && !recycleInProgress && photos.length > 1) {
+        setTimeout(function() {
+          if (inFrame && myGen === photoGen && !recycleInProgress) showNextPhoto(1);
+        }, 300);
+      }
+    };
+
     if (slide.type === 'pair' && slide.urls.length >= 2) {
       var slotMaxW = Math.floor((availW - 22) / 2) - chrome;
       var slotMaxH = availH - chrome;
       var d1 = slide.dims[0] || { w: 600, h: 800 };
       var d2 = slide.dims[1] || { w: 600, h: 800 };
+      img2.onerror = function() {
+        if (myGen === photoGen) {
+          c2.className = 'photo-card';
+          c1.className = 'photo-card active';
+          sizeElementToBox(img1, d1.w, d1.h, availW - chrome, availH - chrome);
+        }
+      };
       img1.src = slide.urls[0];
       img2.src = slide.urls[1];
       sizeElementToBox(img1, d1.w, d1.h, slotMaxW, slotMaxH);
@@ -5389,14 +5482,36 @@
       c1.className = 'photo-card active';
       c2.className = 'photo-card';
     }
+    lastSlideRenderedAt = Date.now();
     slidesSinceRecycle++;
-    if (slidesSinceRecycle % 25 === 0 && window.AndroidHub && window.AndroidHub.flushMemory) {
+    if (slidesSinceRecycle % 20 === 0 && window.AndroidHub && window.AndroidHub.flushMemory) {
       try { window.AndroidHub.flushMemory(); } catch (e) {}
     }
     if (inFrame && !recycleInProgress) restartPhotoTimer();
-    armSlideWatchdog(25000);
+    armSlideWatchdog(22000);
     setTimeout(function() { if (myGen === photoGen) stage.className = 'frame-stage visible'; }, 40);
   }
+
+  // Anti-black-screen watchdog: every 20s verify an active photo/video is actually visible while inFrame
+  setInterval(function() {
+    if (!inFrame || recycleInProgress) return;
+    if (!photos.length) {
+      loadPhotos(function() { if (inFrame && photos.length) showNextPhoto(); });
+      return;
+    }
+    var stage = document.getElementById('frameStage');
+    var c1 = document.getElementById('frameCard1');
+    var cVid = document.getElementById('frameCardVid');
+    var img1 = document.getElementById('frameImg1');
+    var vid = document.getElementById('frameVid');
+    var hasVisibleMedia = (c1 && c1.className.indexOf('active') !== -1 && img1 && img1.getAttribute('src'))
+      || (cVid && cVid.className.indexOf('active') !== -1 && vid && vid.getAttribute('src'));
+    var stalledMs = lastSlideRenderedAt ? (Date.now() - lastSlideRenderedAt) : 999999;
+    if (!hasVisibleMedia || (stage && stage.className.indexOf('visible') === -1) || stalledMs > 30000) {
+      if (stage) stage.className = 'frame-stage visible';
+      showNextPhoto();
+    }
+  }, 20000);
 
   function showNextPhoto(errorStreak) {
     if (!photos.length || recycleInProgress) return;
@@ -5420,8 +5535,10 @@
         exitFrame();
         return;
       }
-      // Cleanly recycle WebView between passes on Android so native RAM/GPU/video codecs stay 100% fresh 24/7
-      if (triggerWebViewRecycle(true)) return;
+      // Only trigger a seamless soft page reload when meaningful memory has accumulated; short albums loop in-place
+      if ((slidesSinceRecycle >= 40 || videosSinceRecycle >= 4 || window.__khSoftReloadRequested) && triggerSoftPageReload(true)) {
+        return;
+      }
       var lastShown = (slideHistory.length > 0 && slideHistory[slideHistory.length - 1].urls)
         ? slideHistory[slideHistory.length - 1].urls[0] : null;
       photos = shuffle(photos);
@@ -5431,9 +5548,9 @@
         photos[photos.length - 1] = sw;
       }
       photoIdx = 0;
-    } else if (repeatPhotos && (slidesSinceRecycle >= RECYCLE_SLIDE_LIMIT || videosSinceRecycle >= RECYCLE_VIDEO_LIMIT)) {
-      // Proactive mid-pass recycle prevents MediaCodec / bitmap buildup during long albums
-      if (triggerWebViewRecycle(false)) return;
+    } else if (repeatPhotos && (slidesSinceRecycle >= RECYCLE_SLIDE_LIMIT || videosSinceRecycle >= RECYCLE_VIDEO_LIMIT || window.__khSoftReloadRequested)) {
+      // Proactive seamless soft page reload inside existing WebView prevents native memory buildup
+      if (triggerSoftPageReload(false)) return;
     }
 
     var url1 = photos[photoIdx];
@@ -5443,8 +5560,9 @@
     if (isVideoUrl(url1)) {
       var vSlide = { type: 'video', urls: [url1], dims: [] };
       slideHistory.push(vSlide);
-      if (slideHistory.length > 30) slideHistory.shift();
+      if (slideHistory.length > 15) slideHistory.shift();
       historyPos = slideHistory.length - 1;
+      lastSlideRenderedAt = Date.now();
       renderSlide(vSlide, myGen);
       return;
     }
@@ -5464,14 +5582,14 @@
             ? { type: 'pair', urls: [url1, partner.url], dims: [info1, partner.info] }
             : { type: 'single', urls: [url1], dims: [info1] };
           slideHistory.push(slide);
-          if (slideHistory.length > 30) slideHistory.shift();
+          if (slideHistory.length > 15) slideHistory.shift();
           historyPos = slideHistory.length - 1;
           renderSlide(slide, myGen);
         });
       } else {
         var sSlide = { type: 'single', urls: [url1], dims: [info1] };
         slideHistory.push(sSlide);
-        if (slideHistory.length > 30) slideHistory.shift();
+        if (slideHistory.length > 15) slideHistory.shift();
         historyPos = slideHistory.length - 1;
         renderSlide(sSlide, myGen);
       }

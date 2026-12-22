@@ -190,6 +190,22 @@ public class KitchenHttpServer extends NanoHTTPD {
         });
 
         loadConfig();
+        // Pre-warm bundled photo header dimensions in background so /api/photos returns in <20ms on first load
+        Thread warmThread = new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    String[] bundled = assets.list("photos");
+                    if (bundled != null) {
+                        for (String n : bundled) {
+                            readImageDimsFromAsset(n, "a:" + n);
+                        }
+                    }
+                } catch (Throwable ignored) {}
+            }
+        }, "PhotoDimPrewarm");
+        warmThread.setDaemon(true);
+        warmThread.setPriority(Thread.MIN_PRIORITY);
+        warmThread.start();
     }
 
     @Override
@@ -213,6 +229,7 @@ public class KitchenHttpServer extends NanoHTTPD {
         Map<String, String> params = session.getParms();
 
         try {
+            if (method == Method.GET && uri.equals("/api/health")) return jsonResponse(Response.Status.OK, "{\"ok\":true}");
             if (method == Method.GET && uri.equals("/api/weather")) return handleWeather();
             if (method == Method.GET && uri.equals("/api/stream")) return handleStream(params.get("ch"));
             if (method == Method.GET && uri.equals("/api/tts")) return handleTts(session, params.get("text"));

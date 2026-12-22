@@ -23,6 +23,8 @@ import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -33,8 +35,8 @@ import java.security.Security;
 
 public class MainActivity extends Activity {
     private static final long WATCHDOG_INTERVAL_MS = 30_000L;
-    private static final long HEARTBEAT_STALL_MS = 105_000L;
-    private static final long MIN_RECYCLE_GAP_MS = 45_000L;
+    private static final long HEARTBEAT_STALL_MS = 70_000L;
+    private static final long MIN_RELOAD_GAP_MS = 30_000L;
     private static volatile boolean crashHandlerInstalled = false;
 
     private FrameLayout rootContainer;
@@ -44,10 +46,11 @@ public class MainActivity extends Activity {
     private MediaRecorder recorder;
     private boolean isRecording = false;
     private boolean activityResumed = false;
-    private boolean recyclingWebView = false;
+    private boolean recoveringRenderer = false;
+    private int watchdogReloadAttempts = 0;
     private long activityStartElapsedMs = 0L;
     private long lastJsHeartbeatMs = 0L;
-    private long lastRecycleElapsedMs = 0L;
+    private long lastSoftReloadMs = 0L;
     private PowerManager.WakeLock cpuWakeLock;
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -61,8 +64,17 @@ public class MainActivity extends Activity {
                 hideSystemUI();
                 ensureServerRunning();
                 long now = SystemClock.elapsedRealtime();
-                if (!recyclingWebView && lastJsHeartbeatMs > 0 && (now - lastJsHeartbeatMs) > HEARTBEAT_STALL_MS) {
-                    scheduleWebViewRecycle(200L);
+                if (!recoveringRenderer && lastJsHeartbeatMs > 0 && (now - lastJsHeartbeatMs) > HEARTBEAT_STALL_MS) {
+                    if (watchdogReloadAttempts < 2) {
+                        watchdogReloadAttempts++;
+                        lastJsHeartbeatMs = now;
+                        softReloadWebView("wd" + watchdogReloadAttempts);
+                    } else {
+                        // Escalate cleanly via official Activity lifecycle so Android rebuilds Window + GPU surface safely
+                        watchdogReloadAttempts = 0;
+                        recreate();
+                        return;
+                    }
                 }
             } catch (Throwable ignored) {}
             mainHandler.postDelayed(this, WATCHDOG_INTERVAL_MS);
@@ -146,7 +158,7 @@ public class MainActivity extends Activity {
             if (p <= 0) continue;
             KitchenHttpServer candidate = new KitchenHttpServer(this, p);
             try {
-                candidate.start(6000, false);
+                candidate.start(15000, false);
                 server = candidate;
                 serverPort = p;
                 return;
@@ -156,7 +168,26 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void destroyCurrentWebView() {
+    private void softReloadWebView(String tag) {
+        if (isFinishing() || recoveringRenderer) return;
+        ensureServerRunning();
+        WebView wv = webView;
+        if (wv == null) {
+            createAndAttachWebView();
+            return;
+        }
+        lastSoftReloadMs = SystemClock.elapsedRealtime();
+        try {
+            // Top-level navigation inside the EXISTING WebView flushes DOM, JS heap, decoded images,
+            // and WebMediaPlayers cleanly WITHOUT destroying the Android WebView GPU compositor surface!
+            wv.clearCache(true);
+            wv.onResume();
+            wv.resumeTimers();
+            wv.loadUrl("http://127.0.0.1:" + serverPort + "/?r=" + tag + "_" + System.currentTimeMillis());
+        } catch (Throwable ignored) {}
+    }
+
+    private void destroyDeadWebViewOnly() {
         WebView old = webView;
         webView = null;
         if (old == null) return;
@@ -165,10 +196,6 @@ public class MainActivity extends Activity {
             old.setWebChromeClient(null);
             old.setWebViewClient(new WebViewClient());
             old.removeJavascriptInterface("AndroidHub");
-            old.loadUrl("about:blank");
-            old.clearHistory();
-            old.clearCache(true);
-            old.onPause();
             ViewGroup parent = (ViewGroup) old.getParent();
             if (parent != null) parent.removeView(old);
             old.removeAllViews();
@@ -179,7 +206,6 @@ public class MainActivity extends Activity {
     private void createAndAttachWebView() {
         if (isFinishing() || rootContainer == null) return;
         ensureServerRunning();
-        destroyCurrentWebView();
 
         WebView wv = new WebView(this);
         wv.setBackgroundColor(0xFF070C09);
@@ -201,6 +227,7 @@ public class MainActivity extends Activity {
             @JavascriptInterface
             public void heartbeat() {
                 lastJsHeartbeatMs = SystemClock.elapsedRealtime();
+                watchdogReloadAttempts = 0;
             }
 
             @JavascriptInterface
@@ -213,8 +240,14 @@ public class MainActivity extends Activity {
             }
 
             @JavascriptInterface
+            public void softReload() {
+                runOnUiThread(() -> softReloadWebView("js"));
+            }
+
+            @JavascriptInterface
             public void recycleWebView() {
-                runOnUiThread(() -> scheduleWebViewRecycle(120L));
+                // Safe alias: never synchronously destroy/recreate WebView during normal playback
+                runOnUiThread(() -> softReloadWebView("cyc"));
             }
 
             @JavascriptInterface
@@ -238,12 +271,53 @@ public class MainActivity extends Activity {
 
         wv.setWebChromeClient(new WebChromeClient());
         wv.setWebViewClient(new WebViewClient() {
+            private void scheduleMainFrameRetry(WebView view) {
+                mainHandler.postDelayed(() -> {
+                    if (isFinishing() || view != webView) return;
+                    ensureServerRunning();
+                    try {
+                        view.loadUrl("http://127.0.0.1:" + serverPort + "/?retry=" + System.currentTimeMillis());
+                    } catch (Throwable ignored) {}
+                }, 1500L);
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                lastJsHeartbeatMs = SystemClock.elapsedRealtime();
+            }
+
+            @Override
+            @SuppressWarnings("deprecation")
+            public void onReceivedError(WebView view, int errorCode, String description, String failingUrl) {
+                if (failingUrl != null && failingUrl.contains("127.0.0.1:" + serverPort + "/")) {
+                    scheduleMainFrameRetry(view);
+                }
+            }
+
+            @Override
+            @TargetApi(Build.VERSION_CODES.M)
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                if (request != null && request.isForMainFrame()) {
+                    scheduleMainFrameRetry(view);
+                }
+            }
+
             @Override
             @TargetApi(Build.VERSION_CODES.O)
             public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
-                // Prevent Android from killing the entire app when WebView renderer crashes or runs low on RAM
-                if (view == webView) {
-                    scheduleWebViewRecycle(600L);
+                // Only used when Android actually killed the out-of-process WebView renderer (API 26+)
+                if (view == webView && !recoveringRenderer) {
+                    recoveringRenderer = true;
+                    destroyDeadWebViewOnly();
+                    // Wait 400ms on a separate frame before attaching a new WebView so compositor resets cleanly
+                    mainHandler.postDelayed(() -> {
+                        recoveringRenderer = false;
+                        if (!isFinishing()) {
+                            createAndAttachWebView();
+                            System.gc();
+                        }
+                    }, 400L);
                 }
                 return true;
             }
@@ -255,27 +329,14 @@ public class MainActivity extends Activity {
             ViewGroup.LayoutParams.MATCH_PARENT
         ));
         webView = wv;
+        try {
+            wv.onResume();
+            wv.resumeTimers();
+        } catch (Throwable ignored) {}
         lastJsHeartbeatMs = SystemClock.elapsedRealtime();
-        recyclingWebView = false;
+        watchdogReloadAttempts = 0;
+        recoveringRenderer = false;
         wv.loadUrl("http://127.0.0.1:" + serverPort + "/");
-    }
-
-    private void scheduleWebViewRecycle(long delayMs) {
-        if (isFinishing() || recyclingWebView) return;
-        recyclingWebView = true;
-        lastRecycleElapsedMs = SystemClock.elapsedRealtime();
-        mainHandler.postDelayed(() -> {
-            if (isFinishing()) {
-                recyclingWebView = false;
-                return;
-            }
-            try {
-                createAndAttachWebView();
-                System.gc();
-            } catch (Throwable ignored) {
-                recyclingWebView = false;
-            }
-        }, delayMs);
     }
 
     private void acquireWakeLock() {
@@ -283,7 +344,7 @@ public class MainActivity extends Activity {
             if (cpuWakeLock == null) {
                 PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
                 if (pm != null) {
-                    cpuWakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "PhotoViewer:KeepAlive");
+                    cpuWakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Countertop:KeepAlive");
                     cpuWakeLock.setReferenceCounted(false);
                 }
             }
@@ -373,7 +434,10 @@ public class MainActivity extends Activity {
         if (webView == null) {
             createAndAttachWebView();
         } else {
-            try { webView.onResume(); } catch (Throwable ignored) {}
+            try {
+                webView.onResume();
+                webView.resumeTimers();
+            } catch (Throwable ignored) {}
         }
         lastJsHeartbeatMs = SystemClock.elapsedRealtime();
         mainHandler.removeCallbacks(watchdogRunnable);
@@ -391,39 +455,39 @@ public class MainActivity extends Activity {
     @Override
     public void onTrimMemory(int level) {
         super.onTrimMemory(level);
-        if (level >= TRIM_MEMORY_RUNNING_CRITICAL || level >= TRIM_MEMORY_COMPLETE) {
-            long now = SystemClock.elapsedRealtime();
-            if (activityResumed && (now - lastRecycleElapsedMs) > MIN_RECYCLE_GAP_MS) {
-                runOnUiThread(() -> {
-                    evalJs("if(window.prepareForWebViewRecycle) window.prepareForWebViewRecycle();");
-                    scheduleWebViewRecycle(250L);
-                });
-                return;
-            }
-        }
-        if (level >= TRIM_MEMORY_RUNNING_LOW && webView != null) {
+        if (webView != null && level >= TRIM_MEMORY_RUNNING_LOW) {
             runOnUiThread(() -> {
-                try { if (webView != null) webView.clearCache(false); } catch (Throwable ignored) {}
+                try { if (webView != null) webView.clearCache(level >= TRIM_MEMORY_RUNNING_CRITICAL); } catch (Throwable ignored) {}
             });
+        }
+        if ((level == TRIM_MEMORY_RUNNING_CRITICAL || level >= TRIM_MEMORY_COMPLETE) && activityResumed) {
+            long now = SystemClock.elapsedRealtime();
+            if ((now - lastSoftReloadMs) > MIN_RELOAD_GAP_MS) {
+                evalJs("window.__khSoftReloadRequested = true;");
+            }
         }
     }
 
     @Override
     public void onLowMemory() {
         super.onLowMemory();
-        long now = SystemClock.elapsedRealtime();
-        if (activityResumed && (now - lastRecycleElapsedMs) > MIN_RECYCLE_GAP_MS) {
+        if (webView != null) {
             runOnUiThread(() -> {
-                evalJs("if(window.prepareForWebViewRecycle) window.prepareForWebViewRecycle();");
-                scheduleWebViewRecycle(250L);
+                try { if (webView != null) webView.clearCache(true); } catch (Throwable ignored) {}
             });
+        }
+        if (activityResumed && (SystemClock.elapsedRealtime() - lastSoftReloadMs) > MIN_RELOAD_GAP_MS) {
+            evalJs("window.__khSoftReloadRequested = true;");
         }
     }
 
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) hideSystemUI();
+        if (hasFocus) {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            hideSystemUI();
+        }
     }
 
     @Override
@@ -432,7 +496,7 @@ public class MainActivity extends Activity {
         mainHandler.removeCallbacksAndMessages(null);
         releaseWakeLock();
         stopRecorderOnly();
-        destroyCurrentWebView();
+        destroyDeadWebViewOnly();
         if (server != null) {
             try { server.stop(); } catch (Throwable ignored) {}
             server = null;

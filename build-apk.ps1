@@ -33,14 +33,14 @@ Copy-Item -Force (Join-Path $androidDir "app\src\main\assets\web\upload.html") (
 Write-Host "Building APK with JDK: $jdk"
 Push-Location $androidDir
 try {
-  & $gradle assembleDebug --no-daemon
+  & $gradle clean assembleDebug --no-daemon
   if ($LASTEXITCODE -ne 0) { throw "Gradle build failed with exit code $LASTEXITCODE" }
 } finally {
   Pop-Location
 }
 
 $apkOut = Join-Path $androidDir "app\build\outputs\apk\debug\app-debug.apk"
-$apkPublished = Join-Path $webPublic "CountertopPictureShow_v1.4.apk"
+$apkPublished = Join-Path $webPublic "CountertopPictureShow_v1.5.apk"
 Copy-Item -Force $apkOut $apkPublished
 
 $sizeMb = [math]::Round((Get-Item $apkPublished).Length / 1MB, 1)
