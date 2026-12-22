@@ -1,0 +1,1427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Countertop Picture Show — 24/7 Luxury Android Tablet Photo Frame &amp; Smart Clock</title>
+  <meta name="description" content="Turn any Android tablet into a 24/7 luxury tabletop photo gallery, mechanical watch-face clock, weather station, kitchen timer, radio hub, and bedside sleep display. Zero cloud, zero subscriptions." />
+  <link rel="icon" type="image/png" href="assets/favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-deep: #060b08;
+      --bg-emerald: #0b1912;
+      --bg-espresso: #15100c;
+      --card-bg: rgba(15, 28, 21, 0.62);
+      --card-border: rgba(212, 175, 55, 0.24);
+      --card-border-hover: rgba(244, 216, 140, 0.58);
+      --gold-light: #f8e4a8;
+      --gold: #d4af37;
+      --gold-dark: #9c7224;
+      --emerald: #4ade80;
+      --emerald-soft: rgba(74, 222, 128, 0.14);
+      --text-main: #f4f1ea;
+      --text-muted: #a6b4aa;
+      --text-dim: #7c8c81;
+      --radius-lg: 24px;
+      --radius-md: 16px;
+      --shadow-luxury: 0 30px 90px rgba(0, 0, 0, 0.65);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background:
+        radial-gradient(ellipse 90% 55% at 50% -10%, rgba(28, 66, 44, 0.52), transparent 65%),
+        radial-gradient(ellipse 65% 45% at 88% 22%, rgba(212, 175, 55, 0.11), transparent 60%),
+        radial-gradient(ellipse 70% 50% at 10% 78%, rgba(20, 48, 32, 0.35), transparent 65%),
+        var(--bg-deep);
+      color: var(--text-main);
+      line-height: 1.6;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: inherit; text-decoration: none; }
+    img { max-width: 100%; display: block; }
+
+    .container {
+      width: 100%;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* ==================== FLOATING NAV ==================== */
+    .nav-wrap {
+      position: sticky;
+      top: 16px;
+      z-index: 100;
+      padding: 0 20px;
+    }
+
+    .nav {
+      max-width: 1160px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 10px 18px;
+      background: rgba(8, 16, 12, 0.78);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(212, 175, 55, 0.24);
+      border-radius: 999px;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+    }
+
+    .nav-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-family: 'Cinzel', Georgia, serif;
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: 1.4px;
+      color: var(--gold-light);
+      white-space: nowrap;
+    }
+
+    .nav-brand img {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      border: 1px solid rgba(212, 175, 55, 0.45);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .nav-links a {
+      transition: color 0.2s ease;
+    }
+    .nav-links a:hover { color: var(--gold-light); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 13px 24px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 14.5px;
+      letter-spacing: 0.3px;
+      cursor: pointer;
+      transition: transform 0.2s ease, box-shadow 0.25s ease, border-color 0.2s ease, background 0.2s ease;
+      border: 1px solid transparent;
+    }
+
+    .btn:hover { transform: translateY(-2px); }
+    .btn:active { transform: translateY(0); }
+
+    .btn-gold {
+      background: linear-gradient(135deg, #f6dfa0 0%, #d4af37 52%, #a67822 100%);
+      color: #09100c;
+      box-shadow: 0 8px 28px rgba(212, 175, 55, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    }
+    .btn-gold:hover {
+      box-shadow: 0 14px 36px rgba(212, 175, 55, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+    }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.04);
+      border-color: rgba(212, 175, 55, 0.34);
+      color: var(--gold-light);
+    }
+    .btn-ghost:hover {
+      background: rgba(212, 175, 55, 0.12);
+      border-color: rgba(248, 228, 168, 0.65);
+    }
+
+    .nav-cta { padding: 9px 18px; font-size: 13.5px; }
+
+    /* ==================== HERO ==================== */
+    .hero {
+      padding: 58px 0 70px;
+      text-align: center;
+      position: relative;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 7px 16px;
+      border-radius: 999px;
+      background: rgba(212, 175, 55, 0.09);
+      border: 1px solid rgba(212, 175, 55, 0.34);
+      color: var(--gold-light);
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      margin-bottom: 26px;
+    }
+
+    .eyebrow-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--emerald);
+      box-shadow: 0 0 12px var(--emerald);
+      animation: pulse 2.2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.8); }
+    }
+
+    .hero-banner-frame {
+      max-width: 860px;
+      margin: 0 auto 34px;
+      border-radius: 26px;
+      overflow: hidden;
+      border: 1px solid rgba(212, 175, 55, 0.38);
+      box-shadow:
+        0 30px 90px rgba(0, 0, 0, 0.72),
+        0 0 80px rgba(212, 175, 55, 0.14);
+      position: relative;
+      background: #14100c;
+    }
+
+    .hero-banner-frame img {
+      width: 100%;
+      height: auto;
+    }
+
+    .hero h1 {
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: clamp(32px, 5.2vw, 58px);
+      font-weight: 700;
+      line-height: 1.12;
+      letter-spacing: 0.6px;
+      max-width: 920px;
+      margin: 0 auto 18px;
+      background: linear-gradient(180deg, #fff8e3 0%, #ead08c 55%, #b98b34 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .hero-lead {
+      font-size: clamp(16px, 2vw, 19.5px);
+      color: var(--text-muted);
+      max-width: 720px;
+      margin: 0 auto 32px;
+      font-weight: 400;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      margin-bottom: 34px;
+    }
+
+    .trust-pills {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      font-size: 13px;
+      font-weight: 600;
+      color: #d2ddd5;
+    }
+    .pill span { color: var(--emerald); }
+
+    /* ==================== SECTION HEADERS ==================== */
+    section {
+      padding: 84px 0;
+    }
+
+    .section-head {
+      text-align: center;
+      max-width: 740px;
+      margin: 0 auto 52px;
+    }
+
+    .section-kicker {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 2.5px;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 12px;
+    }
+
+    .section-head h2 {
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: clamp(26px, 3.8vw, 42px);
+      line-height: 1.18;
+      color: #fbf5e6;
+      margin-bottom: 14px;
+    }
+
+    .section-head p {
+      color: var(--text-muted);
+      font-size: 16.5px;
+    }
+
+    /* ==================== INTERACTIVE TABLET SIMULATOR ==================== */
+    .sim-controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 26px;
+    }
+
+    .sim-tab {
+      padding: 10px 20px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(212, 175, 55, 0.26);
+      color: var(--text-muted);
+      font-weight: 700;
+      font-size: 13.5px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .sim-tab:hover {
+      border-color: rgba(248, 228, 168, 0.55);
+      color: var(--gold-light);
+    }
+
+    .sim-tab.active {
+      background: linear-gradient(135deg, rgba(212, 175, 55, 0.24), rgba(20, 83, 45, 0.45));
+      border-color: var(--gold-light);
+      color: #fff8e6;
+      box-shadow: 0 6px 24px rgba(212, 175, 55, 0.18);
+    }
+
+    .tablet-bezel {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 16px;
+      border-radius: 34px;
+      background: linear-gradient(145deg, #2b241d 0%, #14110f 45%, #231d16 100%);
+      border: 2px solid rgba(212, 175, 55, 0.42);
+      box-shadow:
+        0 40px 100px rgba(0, 0, 0, 0.8),
+        0 0 0 1px rgba(255, 255, 255, 0.06) inset,
+        0 0 90px rgba(74, 222, 128, 0.08);
+    }
+
+    .tablet-screen {
+      position: relative;
+      aspect-ratio: 16 / 10;
+      border-radius: 20px;
+      overflow: hidden;
+      background: radial-gradient(ellipse at center, #231c17 0%, #100d0b 65%, #070605 100%);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .sim-view {
+      position: absolute;
+      inset: 0;
+      display: none;
+      padding: 24px;
+    }
+    .sim-view.active { display: flex; }
+
+    /* Mode 1: Dual-Portrait Gallery */
+    .gallery-sim {
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .gallery-top-bar {
+      position: absolute;
+      top: 14px;
+      right: 16px;
+      display: flex;
+      gap: 8px;
+      z-index: 4;
+    }
+
+    .mini-pill {
+      padding: 6px 13px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(0, 0, 0, 0.52);
+      color: #f1f5f9;
+      cursor: pointer;
+    }
+    .mini-pill.on {
+      background: rgba(20, 83, 45, 0.82);
+      border-color: rgba(74, 222, 128, 0.7);
+      color: #bbf7d0;
+    }
+
+    .gallery-cards {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      height: 78%;
+      width: 100%;
+    }
+
+    .mat-card {
+      background: #f2ede4;
+      padding: 9px;
+      border: 8px solid #261c15;
+      border-radius: 4px;
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(212, 175, 55, 0.45);
+      height: 100%;
+      max-width: 82%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+
+    .mat-card img {
+      height: 100%;
+      width: auto;
+      max-width: 100%;
+      object-fit: cover;
+      border: 1px solid rgba(38, 28, 21, 0.3);
+    }
+
+    .gallery-nav {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 44px;
+      height: 76px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(0, 0, 0, 0.38);
+      color: #fff;
+      font-size: 28px;
+      cursor: pointer;
+      z-index: 4;
+    }
+    .gallery-nav:hover { background: rgba(212, 175, 55, 0.3); }
+    .gallery-nav.prev { left: 12px; }
+    .gallery-nav.next { right: 12px; }
+
+    .gallery-hud {
+      position: absolute;
+      left: 22px;
+      bottom: 14px;
+      right: 22px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+    }
+
+    .hud-clock {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: clamp(24px, 3.6vw, 40px);
+      font-weight: 700;
+      color: #fff;
+      text-shadow: 0 3px 14px rgba(0, 0, 0, 0.85);
+      line-height: 1;
+    }
+
+    .hud-meta {
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.85);
+      margin-top: 4px;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
+    }
+
+    .hud-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      padding: 6px 12px;
+      border-radius: 10px;
+      background: rgba(12, 20, 15, 0.85);
+      border: 1px solid rgba(212, 175, 55, 0.55);
+      color: var(--gold-light);
+    }
+
+    /* Mode 2: Live Watch Face Studio */
+    .watch-sim {
+      align-items: center;
+      justify-content: space-between;
+      gap: 28px;
+      background: radial-gradient(circle at 30% 50%, #152b1f 0%, #09120d 65%, #050806 100%);
+      padding: 28px 36px;
+    }
+
+    .watch-stage {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+    }
+
+    .watch-dial-wrap {
+      position: relative;
+      width: min(320px, 68%);
+      aspect-ratio: 1 / 1;
+      border-radius: 50%;
+      padding: 10px;
+      background: linear-gradient(145deg, #e7c97a, #8c621c);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78), 0 0 40px rgba(212, 175, 55, 0.2);
+    }
+
+    .watch-dial-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      overflow: hidden;
+      background: #0d1210;
+    }
+
+    .watch-dial-inner img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .watch-hands-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    .watch-picker-col {
+      width: 42%;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .watch-picker-col h3 {
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: 22px;
+      color: var(--gold-light);
+    }
+
+    .watch-picker-col p {
+      font-size: 13.5px;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .face-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 15px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: #e6ede8;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .face-btn:hover { border-color: rgba(212, 175, 55, 0.5); }
+    .face-btn.active {
+      background: rgba(212, 175, 55, 0.16);
+      border-color: var(--gold-light);
+      color: var(--gold-light);
+    }
+    .face-btn small { font-weight: 500; color: var(--text-muted); font-size: 12px; }
+
+    /* Mode 3: Kitchen Dashboard + Seasonal Themes */
+    .dash-sim {
+      flex-direction: column;
+      justify-content: space-between;
+      background-size: cover;
+      background-position: center;
+      transition: background-image 0.4s ease;
+    }
+
+    .dash-overlay {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(6, 12, 9, 0.55) 0%, rgba(6, 12, 9, 0.72) 100%);
+    }
+
+    .dash-content {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      height: 100%;
+    }
+
+    .dash-grid {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr 1fr;
+      gap: 14px;
+      flex: 1;
+      align-items: stretch;
+      margin-bottom: 14px;
+    }
+
+    .dash-card {
+      background: rgba(11, 22, 16, 0.66);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(212, 175, 55, 0.34);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .dash-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 1.6px;
+      text-transform: uppercase;
+      color: var(--gold-light);
+    }
+
+    .dash-big {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: clamp(26px, 3.6vw, 44px);
+      font-weight: 700;
+      color: #fff;
+      line-height: 1.05;
+    }
+
+    .dash-sub { font-size: 12.5px; color: #cbd5e1; }
+
+    .theme-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .theme-chip {
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(8, 16, 12, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #e2e8f0;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .theme-chip.active {
+      background: var(--gold);
+      color: #09100c;
+      border-color: var(--gold-light);
+    }
+
+    /* ==================== BENTO FEATURE GRID ==================== */
+    .bento-grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 18px;
+    }
+
+    .bento-card {
+      grid-column: span 4;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius-lg);
+      padding: 28px;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .bento-card.wide { grid-column: span 6; }
+    .bento-card:hover {
+      transform: translateY(-4px);
+      border-color: var(--card-border-hover);
+      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.45);
+    }
+
+    .bento-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 23px;
+      background: linear-gradient(135deg, rgba(212, 175, 55, 0.2), rgba(20, 83, 45, 0.35));
+      border: 1px solid rgba(212, 175, 55, 0.4);
+      margin-bottom: 18px;
+    }
+
+    .bento-card h3 {
+      font-size: 19px;
+      font-weight: 800;
+      color: #fbf5e6;
+      margin-bottom: 10px;
+    }
+
+    .bento-card p {
+      font-size: 14.5px;
+      color: var(--text-muted);
+      line-height: 1.6;
+    }
+
+    .bento-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-top: 16px;
+    }
+
+    .tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(74, 222, 128, 0.1);
+      border: 1px solid rgba(74, 222, 128, 0.28);
+      color: #a7f3d0;
+    }
+
+    /* ==================== 24/7 ENGINE ARCHITECTURE ==================== */
+    .engine-panel {
+      background: linear-gradient(135deg, rgba(16, 34, 24, 0.85) 0%, rgba(18, 13, 10, 0.9) 100%);
+      border: 1px solid rgba(212, 175, 55, 0.32);
+      border-radius: 30px;
+      padding: 46px;
+      box-shadow: var(--shadow-luxury);
+    }
+
+    .engine-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+      margin-top: 34px;
+    }
+
+    .engine-item {
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 18px;
+      padding: 22px;
+    }
+
+    .engine-code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      color: var(--emerald);
+      margin-bottom: 8px;
+    }
+
+    .engine-item h4 {
+      font-size: 16.5px;
+      color: var(--gold-light);
+      margin-bottom: 8px;
+    }
+
+    .engine-item p {
+      font-size: 13.8px;
+      color: var(--text-muted);
+    }
+
+    /* ==================== BRAND SHOWCASE ==================== */
+    .brand-grid {
+      display: grid;
+      grid-template-columns: 1.05fr 1fr;
+      gap: 28px;
+      align-items: center;
+    }
+
+    .brand-badge-card {
+      border-radius: 28px;
+      overflow: hidden;
+      border: 1px solid rgba(212, 175, 55, 0.38);
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65);
+    }
+
+    .brand-copy h3 {
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: clamp(24px, 3vw, 34px);
+      color: var(--gold-light);
+      margin-bottom: 14px;
+    }
+
+    .brand-copy p {
+      color: var(--text-muted);
+      font-size: 15.5px;
+      margin-bottom: 22px;
+    }
+
+    .icon-pair {
+      display: flex;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .icon-sample {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 16px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(212, 175, 55, 0.24);
+      flex: 1;
+    }
+
+    .icon-sample img {
+      width: 56px;
+      height: 56px;
+      border-radius: 14px;
+      border: 1px solid rgba(212, 175, 55, 0.45);
+    }
+
+    .icon-sample strong { display: block; font-size: 14px; color: #fbf5e6; }
+    .icon-sample span { font-size: 12px; color: var(--text-muted); }
+
+    /* ==================== INSTALL & DOWNLOAD CTA ==================== */
+    .steps-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+      margin-bottom: 36px;
+    }
+
+    .step-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 22px;
+      padding: 28px;
+    }
+
+    .step-num {
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: 32px;
+      font-weight: 800;
+      color: var(--gold);
+      line-height: 1;
+      margin-bottom: 14px;
+    }
+
+    .step-card h3 {
+      font-size: 18px;
+      color: #fbf5e6;
+      margin-bottom: 8px;
+    }
+
+    .step-card p {
+      font-size: 14.5px;
+      color: var(--text-muted);
+    }
+
+    .code-inline {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12.5px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(0, 0, 0, 0.45);
+      border: 1px solid rgba(212, 175, 55, 0.25);
+      color: var(--gold-light);
+    }
+
+    .download-cta-box {
+      text-align: center;
+      padding: 46px 28px;
+      border-radius: 28px;
+      background:
+        radial-gradient(circle at 50% 0%, rgba(212, 175, 55, 0.16), transparent 65%),
+        linear-gradient(180deg, rgba(16, 36, 25, 0.9), rgba(8, 16, 12, 0.95));
+      border: 1px solid rgba(212, 175, 55, 0.45);
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.65);
+    }
+
+    .download-cta-box h3 {
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: clamp(24px, 3.4vw, 36px);
+      color: var(--gold-light);
+      margin-bottom: 12px;
+    }
+
+    .download-cta-box p {
+      color: var(--text-muted);
+      max-width: 640px;
+      margin: 0 auto 26px;
+      font-size: 15.5px;
+    }
+
+    .apk-meta {
+      margin-top: 16px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12.5px;
+      color: var(--text-dim);
+    }
+
+    /* ==================== FOOTER ==================== */
+    footer {
+      border-top: 1px solid rgba(212, 175, 55, 0.16);
+      padding: 36px 0 54px;
+      color: var(--text-dim);
+      font-size: 13.5px;
+    }
+
+    .footer-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .footer-links {
+      display: flex;
+      gap: 20px;
+    }
+    .footer-links a:hover { color: var(--gold-light); }
+
+    /* Reveal animation */
+    .reveal {
+      opacity: 0;
+      transform: translateY(22px);
+      transition: opacity 0.65s ease, transform 0.65s ease;
+    }
+    .reveal.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (max-width: 960px) {
+      .nav-links { display: none; }
+      .bento-card, .bento-card.wide { grid-column: span 12; }
+      .engine-grid, .steps-grid, .brand-grid { grid-template-columns: 1fr; }
+      .dash-grid { grid-template-columns: 1fr; }
+      .watch-sim { flex-direction: column; padding: 18px; }
+      .watch-picker-col { width: 100%; }
+      .tablet-screen { aspect-ratio: 4 / 3; }
+      .engine-panel { padding: 28px 20px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Floating Nav -->
+  <div class="nav-wrap">
+    <nav class="nav">
+      <a class="nav-brand" href="#top">
+        <img src="assets/icon-emerald-g.jpg" alt="Countertop G Icon" />
+        <span>COUNTERTOP</span>
+      </a>
+      <div class="nav-links">
+        <a href="#preview">Live Preview</a>
+        <a href="#features">Features</a>
+        <a href="#architecture">24/7 Engine</a>
+        <a href="#install">Install</a>
+        <a href="https://github.com/gmascagni/countertop" target="_blank" rel="noopener">GitHub</a>
+      </div>
+      <a class="btn btn-gold nav-cta" href="downloads/CountertopPictureShow_v1.4.apk" download>
+        <span>&#8681;</span> Download v1.4 APK
+      </a>
+    </nav>
+  </div>
+
+  <!-- Hero -->
+  <header class="hero" id="top">
+    <div class="container">
+      <div class="eyebrow">
+        <span class="eyebrow-dot"></span>
+        Release v1.4 &bull; Standalone Android Tablet App
+      </div>
+
+      <div class="hero-banner-frame">
+        <img src="assets/logo-espresso-banner.png" alt="Countertop Picture Show — Square Skeleton Clock G Logo" />
+      </div>
+
+      <h1>Turn Any Android Tablet Into a 24/7 Living Gallery &amp; Luxury Smart Clock</h1>
+      <p class="hero-lead">
+        <strong>Countertop Picture Show</strong> transforms an everyday Android tablet into an always-on dual-portrait family photo &amp; video frame, mechanical watch-face timepiece, live weather &amp; radio hub, and kitchen command center — 100% private on your local Wi-Fi with zero cloud subscriptions.
+      </p>
+
+      <div class="hero-actions">
+        <a class="btn btn-gold" href="downloads/CountertopPictureShow_v1.4.apk" download>
+          &#8681; Download Public APK (v1.4)
+        </a>
+        <a class="btn btn-ghost" href="#preview">
+          &#9654; Try Interactive Tablet Preview
+        </a>
+        <a class="btn btn-ghost" href="https://github.com/gmascagni/countertop" target="_blank" rel="noopener">
+          View Source on GitHub &rarr;
+        </a>
+      </div>
+
+      <div class="trust-pills">
+        <div class="pill"><span>&#10003;</span> Android 6.0 – 14+ Ready</div>
+        <div class="pill"><span>&#10003;</span> 100% Local Wi-Fi Uploads</div>
+        <div class="pill"><span>&#10003;</span> 24/7 Self-Healing Engine</div>
+        <div class="pill"><span>&#10003;</span> Zero Subscriptions or Ads</div>
+        <div class="pill"><span>&#10003;</span> 11 Scenic Samples Included</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Interactive Preview -->
+  <section id="preview" class="reveal">
+    <div class="container">
+      <div class="section-head">
+        <div class="section-kicker">Interactive Live Demo</div>
+        <h2>Experience the Tabletop Interface</h2>
+        <p>Switch between the smart dual-portrait photo frame, live ticking mechanical watch faces, and the seasonal kitchen command dashboard.</p>
+      </div>
+
+      <div class="sim-controls">
+        <button class="sim-tab active" onclick="switchSim('gallery', this)">&#128444; Dual-Portrait Photo Frame</button>
+        <button class="sim-tab" onclick="switchSim('watches', this)">&#8986; Live Watch Faces</button>
+        <button class="sim-tab" onclick="switchSim('dashboard', this)">&#127780; Kitchen Dashboard &amp; Themes</button>
+      </div>
+
+      <div class="tablet-bezel">
+        <div class="tablet-screen">
+
+          <!-- View 1: Gallery -->
+          <div class="sim-view gallery-sim active" id="sim-gallery">
+            <div class="gallery-top-bar">
+              <button class="mini-pill on" id="simRepeatBtn" onclick="toggleSimRepeat()">&#8635; Repeat: ON</button>
+              <button class="mini-pill" onclick="nextSimSlide(1)">Next &rsaquo;</button>
+            </div>
+            <button class="gallery-nav prev" onclick="nextSimSlide(-1)" aria-label="Previous slide">&lsaquo;</button>
+            <button class="gallery-nav next" onclick="nextSimSlide(1)" aria-label="Next slide">&rsaquo;</button>
+            <div class="gallery-cards" id="simGalleryCards"></div>
+            <div class="gallery-hud">
+              <div>
+                <div class="hud-clock" id="simHudClock">10:10</div>
+                <div class="hud-meta" id="simHudMeta">Dual-Portrait Auto-Pairing &bull; Smart Gallery Mode</div>
+              </div>
+              <div class="hud-badge" id="simSlideBadge">PAIR 1 / 4</div>
+            </div>
+          </div>
+
+          <!-- View 2: Watch Faces -->
+          <div class="sim-view watch-sim" id="sim-watches">
+            <div class="watch-stage">
+              <div class="watch-dial-wrap">
+                <div class="watch-dial-inner">
+                  <img id="simWatchImg" src="assets/showcase/watch_skeleton.png" alt="Watch Face Dial" />
+                  <svg class="watch-hands-svg" viewBox="0 0 200 200">
+                    <line id="handHour" x1="100" y1="100" x2="100" y2="54" stroke="#f8e4a8" stroke-width="5.5" stroke-linecap="round" />
+                    <line id="handMin" x1="100" y1="100" x2="100" y2="34" stroke="#ffffff" stroke-width="3.8" stroke-linecap="round" />
+                    <line id="handSec" x1="100" y1="112" x2="100" y2="26" stroke="#d4af37" stroke-width="1.8" stroke-linecap="round" />
+                    <circle cx="100" cy="100" r="6" fill="#d4af37" stroke="#18120c" stroke-width="2" />
+                  </svg>
+                </div>
+              </div>
+            </div>
+            <div class="watch-picker-col">
+              <h3>Collectible Timepieces</h3>
+              <p>Hands tick live to your local time right inside the app, with 10 total dials including retro digital and ultra-dim bedside night mode.</p>
+              <button class="face-btn active" onclick="pickSimFace('assets/showcase/watch_skeleton.png', this)">
+                <span>Mechanical Skeleton</span><small>Open-Heart Brass</small>
+              </button>
+              <button class="face-btn" onclick="pickSimFace('assets/showcase/watch_chrono.png', this)">
+                <span>Grand Chronograph</span><small>Sub-Dial Precision</small>
+              </button>
+              <button class="face-btn" onclick="pickSimFace('assets/showcase/watch_beagle.png', this)">
+                <span>Heritage Edition</span><small>Classic Warm Dial</small>
+              </button>
+            </div>
+          </div>
+
+          <!-- View 3: Dashboard & Seasonal Themes -->
+          <div class="sim-view dash-sim" id="sim-dashboard" style="background-image:url('assets/showcase/bg_fall.jpg');">
+            <div class="dash-overlay"></div>
+            <div class="dash-content">
+              <div class="dash-grid">
+                <div class="dash-card">
+                  <div class="dash-label">Local Time</div>
+                  <div class="dash-big" id="simDashClock">10:10</div>
+                  <div class="dash-sub" id="simDashDate">Kitchen Hub &bull; Always Awake</div>
+                </div>
+                <div class="dash-card">
+                  <div class="dash-label">Live Weather &amp; AQI</div>
+                  <div class="dash-big">72&deg;F</div>
+                  <div class="dash-sub">Partly Sunny &bull; AQI Good (28) &bull; NWS Clear</div>
+                </div>
+                <div class="dash-card">
+                  <div class="dash-label">Photo Gallery &amp; Radio</div>
+                  <div class="dash-big" style="font-size:26px;color:#86efac;">&#9835; Groove Salad</div>
+                  <div class="dash-sub">Wi-Fi Upload &bull; microSD Sync &bull; Multi-Timers</div>
+                </div>
+              </div>
+              <div class="theme-strip">
+                <button class="theme-chip active" onclick="pickSimTheme('assets/showcase/bg_fall.jpg', this)">Autumn</button>
+                <button class="theme-chip" onclick="pickSimTheme('assets/showcase/bg_spring.jpg', this)">Spring</button>
+                <button class="theme-chip" onclick="pickSimTheme('assets/showcase/bg_summer.jpg', this)">Summer</button>
+                <button class="theme-chip" onclick="pickSimTheme('assets/showcase/bg_winter.jpg', this)">Winter</button>
+                <button class="theme-chip" onclick="pickSimTheme('assets/showcase/weather_night_clear.jpg', this)">Starlight Night</button>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Feature Bento Grid -->
+  <section id="features" class="reveal">
+    <div class="container">
+      <div class="section-head">
+        <div class="section-kicker">Complete Feature Suite</div>
+        <h2>Everything Your Countertop Deserves</h2>
+        <p>Engineered as a completely self-contained Android experience — zero external servers required once installed.</p>
+      </div>
+
+      <div class="bento-grid">
+        <article class="bento-card wide">
+          <div class="bento-icon">&#128444;</div>
+          <h3>Smart Dual-Portrait Gallery &amp; Live Video Clips</h3>
+          <p>Automatically detects portrait vs. landscape orientation from image headers in under a millisecond. Portrait photos pair gracefully side-by-side in warm gallery mats, while landscape shots and `.mp4` Live Photo clips command full-bleed cinema framing with endless <strong>Repeat: ON</strong> looping.</p>
+          <div class="bento-tags">
+            <span class="tag">Dual-Portrait Pairing</span>
+            <span class="tag">MP4 / Live Clips</span>
+            <span class="tag">1-Tap Remove</span>
+            <span class="tag">Repeat: ON</span>
+          </div>
+        </article>
+
+        <article class="bento-card wide">
+          <div class="bento-icon">&#128241;</div>
+          <h3>Zero-Cloud Wi-Fi Uploads &amp; microSD Auto-Sync</h3>
+          <p>An embedded HTTP server runs right inside your tablet. Tap <strong>Pick</strong> to see your tablet's local upload URL, open it on any iPhone, Android, or PC on your Wi-Fi, and send photos (auto-optimized to 1400px HD) or videos up to 40 MB. Drop folders on a microSD card anytime — automatic filename deduplication keeps your album spotless.</p>
+          <div class="bento-tags">
+            <span class="tag">No Cloud Accounts</span>
+            <span class="tag">1400px HD Auto-Resize</span>
+            <span class="tag">microSD Discovery</span>
+            <span class="tag">Auto-Dedup</span>
+          </div>
+        </article>
+
+        <article class="bento-card">
+          <div class="bento-icon">&#8986;</div>
+          <h3>10 Collectible Watch Faces</h3>
+          <p>Switch between Mechanical Skeleton, Chronograph, Retro Digital, Heritage Beagle, and minimalist dials with one tap — or let the clock float gently over your fullscreen slideshow.</p>
+        </article>
+
+        <article class="bento-card">
+          <div class="bento-icon">&#127769;</div>
+          <h3>Alarms, Sleep Sounds &amp; Bedside Mode</h3>
+          <p>Multi-day recurring alarm clock, soothing ambient sleep audio with gentle 10-second fade-out timers, and an Ultra-Dim amber bedside night clock.</p>
+        </article>
+
+        <article class="bento-card">
+          <div class="bento-icon">&#127780;</div>
+          <h3>Weather, NWS Alerts &amp; News</h3>
+          <p>Real-time forecast, air quality index (AQI), active National Weather Service severe alerts, sunrise/sunset tracking, and a live headline ticker.</p>
+        </article>
+
+        <article class="bento-card">
+          <div class="bento-icon">&#128251;</div>
+          <h3>Streaming Radio &amp; Local Music</h3>
+          <p>Curated SomaFM channels, NPR, BBC World Service, NOAA weather radio, daily tech briefings, plus auto-scanned local MP3/M4A playlists from SD storage.</p>
+        </article>
+
+        <article class="bento-card">
+          <div class="bento-icon">&#9201;</div>
+          <h3>Kitchen Timers &amp; Voice Assistant</h3>
+          <p>Multiple concurrent cooking timers with spoken minute announcements, stopwatch, recipe cards, and an optional British Gemini voice assistant via native mic bridge.</p>
+        </article>
+
+        <article class="bento-card">
+          <div class="bento-icon">&#127876;</div>
+          <h3>15 Living Seasonal Themes</h3>
+          <p>Refresh the countertop mood year-round with Spring, Summer, Autumn, Winter, National Parks, Christmas, Halloween, Thanksgiving, and 4th of July themes.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- 24/7 Engine Architecture -->
+  <section id="architecture" class="reveal">
+    <div class="container">
+      <div class="engine-panel">
+        <div class="section-head" style="margin-bottom:10px;">
+          <div class="section-kicker">Built For Always-On Hardware</div>
+          <h2>The 24/7 Stay-Alive Android Engine</h2>
+          <p>Ordinary web photo frames crash after an hour on older tablets. Countertop v1.4 is engineered from the metal up to run unattended for days and weeks.</p>
+        </div>
+
+        <div class="engine-grid">
+          <div class="engine-item">
+            <div class="engine-code">onRenderProcessGone()</div>
+            <h4>Self-Healing WebView</h4>
+            <p>Intercepts Android renderer crashes and cleanly rebuilds the WebView in-place — auto-resuming straight into fullscreen slideshow instead of closing the app.</p>
+          </div>
+          <div class="engine-item">
+            <div class="engine-code">recycleWebView()</div>
+            <h4>Seamless Memory Recycling</h4>
+            <p>Automatically flushes caches every 25 slides and cleanly recycles WebView native memory between album passes (and proactively every 12 videos or 120 slides).</p>
+          </div>
+          <div class="engine-item">
+            <div class="engine-code">inJustDecodeBounds = true</div>
+            <h4>Zero-RAM Header Probing</h4>
+            <p>Reads photo dimensions in Java directly from the 200-byte JPEG header (respecting EXIF rotation), cutting WebView bitmap decoding by up to 85%.</p>
+          </div>
+          <div class="engine-item">
+            <div class="engine-code">MediaCodec Teardown</div>
+            <h4>Leak-Free Video Playback</h4>
+            <p>Replaces the DOM video node after every single `.mp4` clip so Chromium destroys the old hardware decoder surface cleanly across hundreds of clips.</p>
+          </div>
+          <div class="engine-item">
+            <div class="engine-code">ThreadPoolExecutor(4..24)</div>
+            <h4>Bounded Embedded Server</h4>
+            <p>Embedded NanoHTTPD server with automatic port fallback (8080–8083), bounded daemon threads, and guaranteed stream/FD cleanup on cancelled range requests.</p>
+          </div>
+          <div class="engine-item">
+            <div class="engine-code">30s Native Watchdog</div>
+            <h4>Wake-Lock &amp; Auto-Relaunch</h4>
+            <p>Combines `largeHeap`, foreground `PARTIAL_WAKE_LOCK`, `FLAG_KEEP_SCREEN_ON`, JS heartbeat monitoring, and uncaught-exception relaunch protection.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Brand Identity Section -->
+  <section class="reveal">
+    <div class="container">
+      <div class="brand-grid">
+        <div class="brand-badge-card">
+          <img src="assets/logo-emerald-badge.png" alt="Countertop Picture Show Emerald Badge Logo" />
+        </div>
+        <div class="brand-copy">
+          <div class="section-kicker">Signature Horology Identity</div>
+          <h3>The Square Skeleton Clock &ldquo;G&rdquo;</h3>
+          <p>Inspired by open-heart mechanical timepieces and mid-century tabletop television sets, the Countertop Picture Show mark unites an exposed brass clockwork movement inside a sculptural square &ldquo;G&rdquo; bezel topped with two understated brushed-gold antennas.</p>
+          <div class="icon-pair">
+            <div class="icon-sample">
+              <img src="assets/icon-emerald-g.jpg" alt="Deep Emerald G App Icon" />
+              <div>
+                <strong>Emerald &amp; Brass</strong>
+                <span>Android Launcher Icon</span>
+              </div>
+            </div>
+            <div class="icon-sample">
+              <img src="assets/icon-espresso-g.jpg" alt="Espresso Champagne G Icon" />
+              <div>
+                <strong>Espresso &amp; Gold</strong>
+                <span>Hero &amp; Gallery Edition</span>
+              </div>
+            </div>
+          </div>
+          <p style="font-size:13.5px;margin-bottom:0;">Designed to feel like a physical heirloom resting on your kitchen counter — never a cluttered utility screen.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Quick Install & Download -->
+  <section id="install" class="reveal">
+    <div class="container">
+      <div class="section-head">
+        <div class="section-kicker">Up &amp; Running in 2 Minutes</div>
+        <h2>Install on Any Android Tablet</h2>
+        <p>Works on dedicated kitchen tablets from Android 6.0 (Marshmallow) all the way through Android 14+. No Google Play account or cloud login needed.</p>
+      </div>
+
+      <div class="steps-grid">
+        <div class="step-card">
+          <div class="step-num">01</div>
+          <h3>Download the APK</h3>
+          <p>Tap the download button below directly on your tablet (or serve it over local Wi-Fi using <span class="code-inline">node web-server/server.js</span>). Ships with 11 scenic sample photos ready to run immediately.</p>
+        </div>
+        <div class="step-card">
+          <div class="step-num">02</div>
+          <h3>Install &amp; Grant Access</h3>
+          <p>Open <span class="code-inline">CountertopPictureShow_v1.4.apk</span> from your notification bar. Allow Storage permission if you want microSD auto-discovery, and Mic if you enable the optional voice assistant.</p>
+        </div>
+        <div class="step-card">
+          <div class="step-num">03</div>
+          <h3>Send Your Photos Over Wi-Fi</h3>
+          <p>Tap <strong>&#128444; Pick</strong> on the dashboard, open the tablet's <span class="code-inline">http://&lt;tablet-ip&gt;:8080/upload.html</span> page from your phone or PC, and drop in your favorite family photos &amp; videos.</p>
+        </div>
+      </div>
+
+      <div class="download-cta-box">
+        <h3>Ready to Transform Your Tablet?</h3>
+        <p>Download the clean, open-source v1.4 public release APK (scenic samples included, zero bundled private data or API keys) or clone the repository to build your own custom album.</p>
+        <div class="hero-actions" style="margin-bottom:0;">
+          <a class="btn btn-gold" href="downloads/CountertopPictureShow_v1.4.apk" download>
+            &#8681; Download CountertopPictureShow_v1.4.apk
+          </a>
+          <a class="btn btn-ghost" href="https://github.com/gmascagni/countertop" target="_blank" rel="noopener">
+            Browse Repository on GitHub &rarr;
+          </a>
+        </div>
+        <div class="apk-meta">Package: com.mascagni.photoviewer &bull; Version 1.4 (versionCode 5) &bull; minSdk 23 (Android 6.0+) &bull; targetSdk 34</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer>
+    <div class="container footer-row">
+      <div>&copy; <span id="yr"></span> Countertop Picture Show &bull; Built for dedicated Android tabletop displays.</div>
+      <div class="footer-links">
+        <a href="https://github.com/gmascagni/countertop" target="_blank" rel="noopener">GitHub Repo</a>
+        <a href="downloads/CountertopPictureShow_v1.4.apk" download>Download v1.4 APK</a>
+        <a href="#preview">Live Preview</a>
+        <a href="#architecture">Architecture</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    document.getElementById('yr').textContent = new Date().getFullYear();
+
+    // Scroll reveal
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((e) => {
+        if (e.isIntersecting) e.target.classList.add('visible');
+      });
+    }, { threshold: 0.12 });
+    document.querySelectorAll('.reveal').forEach((el) => observer.observe(el));
+
+    // Interactive Tablet Simulator
+    function switchSim(mode, btn) {
+      document.querySelectorAll('.sim-tab').forEach((b) => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      document.querySelectorAll('.sim-view').forEach((v) => v.classList.remove('active'));
+      const target = document.getElementById('sim-' + mode);
+      if (target) target.classList.add('active');
+    }
+
+    // Dual-Portrait Gallery Simulator
+    const simSlides = [
+      {
+        mode: 'DUAL PORTRAIT',
+        label: 'Smart Dual-Portrait Auto-Pairing',
+        imgs: ['assets/showcase/weather_twilight.jpg', 'assets/showcase/bg_winter.jpg']
+      },
+      {
+        mode: 'LANDSCAPE',
+        label: 'Full-Frame Scenic Gallery',
+        imgs: ['assets/showcase/bg_spring.jpg']
+      },
+      {
+        mode: 'DUAL PORTRAIT',
+        label: 'Automatic Balanced Gallery Mats',
+        imgs: ['assets/showcase/weather_sunny.jpg', 'assets/showcase/weather_snow.jpg']
+      },
+      {
+        mode: 'LANDSCAPE',
+        label: 'Endless Repeat & Memory Recycling',
+        imgs: ['assets/showcase/bg_summer.jpg']
+      }
+    ];
+    let simIdx = 0;
+    let simRepeat = true;
+
+    function renderSimSlide() {
+      const s = simSlides[simIdx];
+      const wrap = document.getElementById('simGalleryCards');
+      wrap.innerHTML = s.imgs.map((src) =>
+        '<div class="mat-card"><img src="' + src + '" alt="Gallery sample" /></div>'
+      ).join('');
+      document.getElementById('simHudMeta').textContent = s.label + ' • Repeat ' + (simRepeat ? 'ON' : 'OFF');
+      document.getElementById('simSlideBadge').textContent = s.mode + ' ' + (simIdx + 1) + ' / ' + simSlides.length;
+    }
+
+    function nextSimSlide(delta) {
+      simIdx = (simIdx + delta + simSlides.length) % simSlides.length;
+      renderSimSlide();
+    }
+
+    function toggleSimRepeat() {
+      simRepeat = !simRepeat;
+      const btn = document.getElementById('simRepeatBtn');
+      btn.className = simRepeat ? 'mini-pill on' : 'mini-pill';
+      btn.innerHTML = '&#8635; Repeat: ' + (simRepeat ? 'ON' : 'OFF');
+      renderSimSlide();
+    }
+
+    renderSimSlide();
+    setInterval(() => {
+      const galActive = document.getElementById('sim-gallery').classList.contains('active');
+      if (galActive && simRepeat) nextSimSlide(1);
+    }, 5500);
+
+    // Watch Face & Live Clocks
+    function pickSimFace(src, btn) {
+      document.getElementById('simWatchImg').src = src;
+      document.querySelectorAll('.face-btn').forEach((b) => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+    }
+
+    function pickSimTheme(bgSrc, btn) {
+      document.getElementById('sim-dashboard').style.backgroundImage = "url('" + bgSrc + "')";
+      document.querySelectorAll('.theme-chip').forEach((b) => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+    }
+
+    function tickSimClocks() {
+      const now = new Date();
+      let h = now.getHours();
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      const h12 = h % 12 || 12;
+      const m = String(now.getMinutes()).padStart(2, '0');
+      const s = now.getSeconds();
+      const tStr = h12 + ':' + m;
+      document.getElementById('simHudClock').textContent = tStr;
+      document.getElementById('simDashClock').textContent = tStr + ' ' + ampm;
+      const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      document.getElementById('simDashDate').textContent = days[now.getDay()] + ', ' + months[now.getMonth()] + ' ' + now.getDate() + ' • Always Awake';
+
+      const secDeg = s * 6;
+      const minDeg = now.getMinutes() * 6 + s * 0.1;
+      const hourDeg = (h % 12) * 30 + now.getMinutes() * 0.5;
+      document.getElementById('handSec').setAttribute('transform', 'rotate(' + secDeg + ' 100 100)');
+      document.getElementById('handMin').setAttribute('transform', 'rotate(' + minDeg + ' 100 100)');
+      document.getElementById('handHour').setAttribute('transform', 'rotate(' + hourDeg + ' 100 100)');
+    }
+    tickSimClocks();
+    setInterval(tickSimClocks, 1000);
+  </script>
+</body>
+</html>

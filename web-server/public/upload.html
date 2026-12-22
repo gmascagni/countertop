@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Mascagni Kitchen Hub · Send Photos &amp; Videos</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: radial-gradient(circle at 20% 10%, #1e293b 0%, #0f172a 55%, #060911 100%);
+    color: #f1f5f9;
+    min-height: 100vh;
+    padding: 18px 14px 40px;
+  }
+  .wrap { max-width: 700px; margin: 0 auto; }
+  .head {
+    text-align: center;
+    margin-bottom: 18px;
+  }
+  .head h1 {
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    color: #f8fafc;
+  }
+  .head p {
+    font-size: 14px;
+    color: #94a3b8;
+    margin-top: 5px;
+    line-height: 1.4;
+  }
+  .opt-pill {
+    display: inline-block;
+    margin-top: 8px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: rgba(34, 197, 94, 0.16);
+    border: 1px solid rgba(74, 222, 128, 0.42);
+    color: #86efac;
+    font-size: 12.5px;
+    font-weight: 700;
+  }
+  .drop-card {
+    background: rgba(15, 23, 42, 0.84);
+    border: 2px dashed rgba(96, 165, 250, 0.55);
+    border-radius: 18px;
+    padding: 26px 18px;
+    text-align: center;
+    margin-bottom: 16px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  }
+  .pick-btn {
+    display: inline-block;
+    background: linear-gradient(135deg, #2563eb, #1d4ed8);
+    color: #ffffff;
+    border: 1px solid rgba(147, 197, 253, 0.65);
+    border-radius: 14px;
+    padding: 15px 26px;
+    font-size: 17px;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 6px 20px rgba(37, 99, 235, 0.45);
+  }
+  .pick-btn:active { transform: scale(0.97); }
+  .sub-note {
+    margin-top: 10px;
+    font-size: 13px;
+    color: #94a3b8;
+  }
+  #fileInput { display: none; }
+  .log-list {
+    margin-bottom: 20px;
+  }
+  .log-item {
+    background: rgba(15, 23, 42, 0.9);
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    border-radius: 12px;
+    padding: 10px 13px;
+    margin-bottom: 8px;
+    font-size: 13.5px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .log-item.ok { border-color: rgba(74, 222, 128, 0.5); }
+  .log-item.err { border-color: rgba(248, 113, 113, 0.55); color: #fecaca; }
+  .log-meta { font-size: 12px; color: #94a3b8; margin-top: 2px; }
+  .log-status { font-weight: 800; white-space: nowrap; color: #86efac; }
+  .log-item.err .log-status { color: #f87171; }
+  .sec-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 18px 0 10px;
+  }
+  .sec-head h2 {
+    font-size: 17px;
+    font-weight: 800;
+    color: #e2e8f0;
+  }
+  .mini-btn {
+    background: rgba(30, 41, 59, 0.9);
+    color: #e2e8f0;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    border-radius: 9px;
+    padding: 6px 12px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+    gap: 10px;
+  }
+  .tile {
+    position: relative;
+    background: #0b1220;
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    border-radius: 12px;
+    overflow: hidden;
+    aspect-ratio: 4 / 3;
+  }
+  .tile img, .tile video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .tile-tag {
+    position: absolute;
+    left: 6px;
+    bottom: 6px;
+    background: rgba(2, 6, 23, 0.78);
+    color: #e2e8f0;
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 6px;
+    max-width: 78%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tile-del {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    background: rgba(153, 27, 27, 0.9);
+    color: #fff;
+    border: 1px solid rgba(252, 165, 165, 0.65);
+    border-radius: 8px;
+    padding: 4px 8px;
+    font-size: 11.5px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>&#128248; Mascagni Kitchen Hub</h1>
+    <p>Send photos &amp; videos directly from your phone over Wi-Fi</p>
+    <span class="opt-pill">&#10024; Auto-Optimized to 1400px HD JPEG for Photo Frame</span>
+  </div>
+
+  <div class="drop-card">
+    <label class="pick-btn" for="fileInput">&#128247; Select Photos or Videos</label>
+    <input id="fileInput" type="file" multiple accept="image/*,video/mp4,video/quicktime,video/webm">
+    <div class="sub-note">Pick 1 or many at once &bull; Portrait photos pair side-by-side automatically &bull; Videos up to 35 MB</div>
+  </div>
+
+  <div class="log-list" id="logList"></div>
+
+  <div class="sec-head">
+    <h2>On Kitchen Hub (<span id="photoCount">0</span>)</h2>
+    <button class="mini-btn" onclick="loadGallery()">&#8635; Refresh</button>
+  </div>
+  <div class="grid" id="galleryGrid"></div>
+</div>
+
+<script>
+  const MAX_EDGE = 1400;
+  const JPEG_QUALITY = 0.88;
+  const MAX_VIDEO_BYTES = 35 * 1024 * 1024;
+
+  function fmtBytes(b) {
+    if (b < 1024) return b + ' B';
+    if (b < 1024 * 1024) return (b / 1024).toFixed(0) + ' KB';
+    return (b / (1024 * 1024)).toFixed(1) + ' MB';
+  }
+
+  async function optimizeImage(file) {
+    let bmp = null;
+    try {
+      if (typeof createImageBitmap === 'function') {
+        bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+      }
+    } catch (e) { bmp = null; }
+
+    let w, h, srcEl;
+    if (bmp) {
+      w = bmp.width;
+      h = bmp.height;
+      srcEl = bmp;
+    } else {
+      srcEl = await new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+        img.onerror = (err) => { URL.revokeObjectURL(url); reject(err); };
+        img.src = url;
+      });
+      w = srcEl.naturalWidth || srcEl.width;
+      h = srcEl.naturalHeight || srcEl.height;
+    }
+
+    const scale = Math.min(1, MAX_EDGE / Math.max(w, h));
+    const outW = Math.max(1, Math.round(w * scale));
+    const outH = Math.max(1, Math.round(h * scale));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = outW;
+    canvas.height = outH;
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(srcEl, 0, 0, outW, outH);
+    if (bmp && bmp.close) bmp.close();
+
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', JPEG_QUALITY));
+    const baseName = file.name.replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 48) || 'photo';
+    return {
+      blob,
+      filename: 'wifi_' + baseName + '.jpg',
+      width: outW,
+      height: outH
+    };
+  }
+
+  function addLogCard(name) {
+    const el = document.createElement('div');
+    el.className = 'log-item';
+    el.innerHTML = '<div><div class="log-name"></div><div class="log-meta">Optimizing...</div></div><div class="log-status">Working</div>';
+    el.querySelector('.log-name').textContent = name;
+    const list = document.getElementById('logList');
+    list.insertBefore(el, list.firstChild);
+    return el;
+  }
+
+  async function uploadFiles(files) {
+    for (const file of files) {
+      const card = addLogCard(file.name);
+      const meta = card.querySelector('.log-meta');
+      const st = card.querySelector('.log-status');
+      try {
+        const isVideo = (file.type && file.type.startsWith('video/')) || /\.(mp4|mov|webm|m4v)$/i.test(file.name);
+        let payloadBlob = file;
+        let outName = file.name;
+
+        if (isVideo) {
+          if (file.size > MAX_VIDEO_BYTES) {
+            throw new Error('Video over 35 MB (' + fmtBytes(file.size) + ') — trim to a shorter clip for smooth playback');
+          }
+          const ext = (file.name.match(/\.(mp4|mov|webm|m4v)$/i) || ['', 'mp4'])[1].toLowerCase();
+          const base = file.name.replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 48) || 'video';
+          outName = 'wifi_' + base + '.' + ext;
+          meta.textContent = 'Video · ' + fmtBytes(file.size) + ' · Uploading...';
+        } else {
+          const opt = await optimizeImage(file);
+          payloadBlob = opt.blob;
+          outName = opt.filename;
+          const savedPct = file.size > 0 ? Math.max(0, Math.round((1 - payloadBlob.size / file.size) * 100)) : 0;
+          meta.textContent = opt.width + '×' + opt.height + ' · ' + fmtBytes(file.size) + ' → ' + fmtBytes(payloadBlob.size) + (savedPct > 5 ? (' (' + savedPct + '% smaller)') : '');
+        }
+
+        st.textContent = 'Sending...';
+        const resp = await fetch('/api/upload-photo?name=' + encodeURIComponent(outName), {
+          method: 'POST',
+          headers: { 'Content-Type': payloadBlob.type || 'application/octet-stream' },
+          body: payloadBlob
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.ok) throw new Error(data.error || ('HTTP ' + resp.status));
+
+        card.className = 'log-item ok';
+        st.textContent = '✓ Sent!';
+      } catch (err) {
+        card.className = 'log-item err';
+        meta.textContent = err && err.message ? err.message : 'Upload failed';
+        st.textContent = '✗ Error';
+      }
+    }
+    loadGallery();
+  }
+
+  document.getElementById('fileInput').addEventListener('change', function(e) {
+    const files = Array.from(e.target.files || []);
+    if (files.length) uploadFiles(files);
+    e.target.value = '';
+  });
+
+  async function removePhoto(url, tileEl) {
+    if (!confirm('Remove this photo/video from the Kitchen Hub?')) return;
+    try {
+      const resp = await fetch('/api/remove-photo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url })
+      });
+      if (resp.ok) {
+        tileEl.remove();
+        const cnt = document.getElementById('photoCount');
+        cnt.textContent = Math.max(0, parseInt(cnt.textContent, 10) - 1);
+      }
+    } catch (e) {}
+  }
+
+  async function loadGallery() {
+    try {
+      const resp = await fetch('/api/photos');
+      const data = await resp.json();
+      const list = (data && data.photos) ? data.photos : [];
+      document.getElementById('photoCount').textContent = list.length;
+
+      // Put Wi-Fi uploaded photos first so newly sent photos appear right at the top!
+      const sorted = list.slice().sort((a, b) => {
+        const aw = a.indexOf('wifi_') !== -1 ? 0 : 1;
+        const bw = b.indexOf('wifi_') !== -1 ? 0 : 1;
+        return aw - bw;
+      }).slice(0, 60);
+
+      const grid = document.getElementById('galleryGrid');
+      grid.innerHTML = '';
+      for (const url of sorted) {
+        const isVid = /\.(mp4|mov|webm|m4v)$/i.test(url);
+        const tile = document.createElement('div');
+        tile.className = 'tile';
+        const name = decodeURIComponent(url.replace(/^\/photos\//, ''));
+        if (isVid) {
+          tile.innerHTML = '<video src="' + url + '" muted playsinline preload="metadata"></video><span class="tile-tag">&#127909; ' + name.replace(/^wifi_/, '') + '</span>';
+        } else {
+          tile.innerHTML = '<img loading="lazy" src="' + url + '" alt=""><span class="tile-tag">' + name.replace(/^wifi_/, '') + '</span>';
+        }
+        const del = document.createElement('button');
+        del.className = 'tile-del';
+        del.textContent = '🗑';
+        del.title = 'Remove';
+        del.onclick = () => removePhoto(url, tile);
+        tile.appendChild(del);
+        grid.appendChild(tile);
+      }
+    } catch (e) {}
+  }
+
+  loadGallery();
+</script>
+</body>
+</html>

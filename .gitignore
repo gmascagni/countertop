@@ -1,0 +1,23 @@
+# Gradle & Android build artifacts
+android-app/.gradle/
+android-app/app/build/
+android-app/build/
+android-app/local.properties
+
+# Secrets & local env (NEVER commit API keys)
+web-server/.env
+android-app/app/src/main/assets/config.json
+
+# Personal media & generated caches (keep local)
+android-app/app/src/main/assets/photos/
+web-server/photos/
+web-server/thumbs_cache/
+web-server/tts_cache/
+web-server/parks_cache/
+web-server/photos_cache/
+web-server/iphone_review/
+web-server/node_modules/
+
+# Exclude local/personal APKs, allow only the clean public release APK in docs/downloads/
+*.apk
+!docs/downloads/CountertopPictureShow_v1.4.apk

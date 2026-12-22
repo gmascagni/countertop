@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>iPhone Photo &amp; Video Picker — Kitchen Hub</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0a0f0d; color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  .bar { position: sticky; top: 0; z-index: 20; background: #111c16; border-bottom: 1px solid #264031; padding: 12px 18px; display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; }
+  .bar h1 { font-size: 19px; color: #86efac; letter-spacing: 0.3px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button { background: #1b2e23; color: #e2e8f0; border: 1px solid #325440; border-radius: 8px; padding: 8px 13px; font-size: 13px; font-weight: 600; cursor: pointer; }
+  button:hover { background: #233c2e; }
+  button.primary { background: #16a34a; border-color: #16a34a; color: #fff; }
+  button.primary:disabled { opacity: 0.45; cursor: not-allowed; }
+  .status { font-size: 13px; color: #a7f3c0; margin-right: 4px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(195px, 1fr)); gap: 12px; padding: 16px; }
+  .card { position: relative; border-radius: 12px; overflow: hidden; border: 3px solid transparent; background: #151e19; cursor: pointer; aspect-ratio: 4/3; }
+  .card.selected { border-color: #22c55e; box-shadow: 0 0 0 2px rgba(34,197,94,0.35); }
+  .card.added { opacity: 0.6; border-color: #3b82f6; }
+  .card img { width: 100%; height: 100%; object-fit: cover; display: block; background: #101713; }
+  .check { position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; border-radius: 50%; background: rgba(0,0,0,0.65); border: 2px solid #fff; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: bold; color: transparent; }
+  .card.selected .check { background: #22c55e; border-color: #22c55e; color: #fff; }
+  .badge { position: absolute; top: 8px; left: 8px; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; }
+  .added-badge { background: #2563eb; color: #fff; }
+  .play-btn { position: absolute; bottom: 28px; right: 8px; background: rgba(0,0,0,0.78); color: #fbbf24; border: 1px solid #fbbf24; border-radius: 999px; padding: 4px 10px; font-size: 11px; font-weight: 700; cursor: pointer; }
+  .name { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.72); font-size: 11px; padding: 4px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Single modal player for video previews (zero grid socket contention) */
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.86); display: none; align-items: center; justify-content: center; z-index: 50; padding: 24px; }
+  .modal.open { display: flex; }
+  .modal-inner { position: relative; max-width: 900px; width: 100%; background: #111915; border: 1px solid #325440; border-radius: 14px; padding: 14px; }
+  .modal video { width: 100%; max-height: 75vh; border-radius: 10px; background: #000; display: block; }
+  .modal-bar { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <h1>iPhone Photo &amp; Video Picker</h1>
+  <div class="actions">
+    <span class="status" id="status">Loading...</span>
+    <button id="prevBtn">&larr; Prev</button>
+    <span id="pageInfo" style="font-size:13px;color:#cbd5e1;font-weight:700;">Page 1</span>
+    <button id="nextBtn">Next &rarr;</button>
+    <button id="hideAddedBtn">Hide Already Added</button>
+    <button id="selectPageBtn">Select Page</button>
+    <button id="clearBtn">Clear</button>
+    <button class="primary" id="addBtn" disabled>Add Selected (0)</button>
+  </div>
+</div>
+<div class="grid" id="grid"></div>
+
+<div class="modal" id="videoModal">
+  <div class="modal-inner">
+    <video id="modalVideo" controls playsinline width="800" height="450" preload="none"></video>
+    <div class="modal-bar">
+      <span id="modalTitle" style="font-size:13px;color:#cbd5e1;"></span>
+      <button id="closeModalBtn">Close Preview</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  let photos = [];
+  let hideAdded = false;
+  let page = 0;
+  const PAGE_SIZE = 36;
+  const selected = new Set();
+
+  const grid = document.getElementById('grid');
+  const statusEl = document.getElementById('status');
+  const pageInfoEl = document.getElementById('pageInfo');
+  const addBtn = document.getElementById('addBtn');
+  const modal = document.getElementById('videoModal');
+  const modalVideo = document.getElementById('modalVideo');
+  const modalTitle = document.getElementById('modalTitle');
+
+  function getFiltered() {
+    return hideAdded ? photos.filter(p => !p.alreadyAdded) : photos;
+  }
+
+  async function loadList() {
+    statusEl.textContent = 'Loading list...';
+    try {
+      const res = await fetch('/api/review-photos', { signal: AbortSignal.timeout(10000) });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      photos = data.photos || [];
+      const addedCount = photos.filter(p => p.alreadyAdded).length;
+      statusEl.textContent = `${photos.length} total (${addedCount} in frame)`;
+      render();
+    } catch (err) {
+      statusEl.textContent = 'Error loading list: ' + err.message;
+    }
+  }
+
+  function render() {
+    const list = getFiltered();
+    const totalPages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
+    if (page >= totalPages) page = totalPages - 1;
+    const slice = list.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+    pageInfoEl.textContent = `Page ${page + 1} / ${totalPages}`;
+
+    grid.textContent = '';
+    const frag = document.createDocumentFragment();
+    for (const p of slice) {
+      const card = document.createElement('div');
+      card.className = 'card' + (selected.has(p.name) ? ' selected' : '') + (p.alreadyAdded ? ' added' : '');
+      card.dataset.name = p.name;
+      card.dataset.added = p.alreadyAdded ? '1' : '0';
+
+      const img = document.createElement('img');
+      img.src = p.thumb;
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      img.width = 360;
+      img.height = 270;
+      img.alt = p.name;
+      card.appendChild(img);
+
+      if (p.alreadyAdded) {
+        const b = document.createElement('div');
+        b.className = 'badge added-badge';
+        b.textContent = 'IN FRAME ✓';
+        card.appendChild(b);
+      }
+      if (p.isVideo) {
+        const pb = document.createElement('button');
+        pb.type = 'button';
+        pb.className = 'play-btn';
+        pb.textContent = '▶ Play Video';
+        pb.dataset.videoUrl = p.url;
+        pb.dataset.videoName = p.name;
+        card.appendChild(pb);
+      }
+
+      const chk = document.createElement('div');
+      chk.className = 'check';
+      chk.textContent = '✓';
+      card.appendChild(chk);
+
+      const nm = document.createElement('div');
+      nm.className = 'name';
+      nm.textContent = p.name;
+      card.appendChild(nm);
+
+      frag.appendChild(card);
+    }
+    grid.appendChild(frag);
+    updateBtn();
+  }
+
+  function updateBtn() {
+    addBtn.textContent = `Add Selected (${selected.size})`;
+    addBtn.disabled = selected.size === 0;
+  }
+
+  // Delegated click handler (safe with any filename characters)
+  grid.addEventListener('click', (e) => {
+    const playBtn = e.target.closest('.play-btn');
+    if (playBtn) {
+      e.stopPropagation();
+      modalTitle.textContent = playBtn.dataset.videoName;
+      modalVideo.src = playBtn.dataset.videoUrl;
+      modal.classList.add('open');
+      modalVideo.play().catch(() => {});
+      return;
+    }
+    const card = e.target.closest('.card');
+    if (!card) return;
+    const name = card.dataset.name;
+    if (selected.has(name)) {
+      selected.delete(name);
+      card.classList.remove('selected');
+    } else {
+      selected.add(name);
+      card.classList.add('selected');
+    }
+    updateBtn();
+  });
+
+  function closeModal() {
+    modal.classList.remove('open');
+    modalVideo.pause();
+    modalVideo.removeAttribute('src');
+    modalVideo.load();
+  }
+  document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+  modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+
+  document.getElementById('prevBtn').addEventListener('click', () => {
+    if (page > 0) { page--; render(); window.scrollTo(0, 0); }
+  });
+  document.getElementById('nextBtn').addEventListener('click', () => {
+    const maxP = Math.max(0, Math.ceil(getFiltered().length / PAGE_SIZE) - 1);
+    if (page < maxP) { page++; render(); window.scrollTo(0, 0); }
+  });
+  document.getElementById('hideAddedBtn').addEventListener('click', (e) => {
+    hideAdded = !hideAdded;
+    page = 0;
+    e.target.textContent = hideAdded ? 'Show Already Added' : 'Hide Already Added';
+    render();
+  });
+  document.getElementById('selectPageBtn').addEventListener('click', () => {
+    grid.querySelectorAll('.card').forEach(el => {
+      if (el.dataset.added !== '1') {
+        selected.add(el.dataset.name);
+        el.classList.add('selected');
+      }
+    });
+    updateBtn();
+  });
+  document.getElementById('clearBtn').addEventListener('click', () => {
+    selected.clear();
+    grid.querySelectorAll('.card.selected').forEach(el => el.classList.remove('selected'));
+    updateBtn();
+  });
+
+  addBtn.addEventListener('click', async () => {
+    const names = Array.from(selected);
+    if (!names.length) return;
+    addBtn.disabled = true;
+    addBtn.textContent = `Adding ${names.length} (resizing)...`;
+    statusEl.textContent = `Optimizing & adding ${names.length} items...`;
+    try {
+      const res = await fetch('/api/approve-photos', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ names }),
+        signal: AbortSignal.timeout(120000)
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || 'Failed');
+      selected.clear();
+      await loadList();
+      statusEl.textContent = `Added & optimized ${data.added} items for your Kitchen Photo Frame!`;
+    } catch (err) {
+      statusEl.textContent = 'Add failed: ' + err.message;
+    } finally {
+      updateBtn();
+    }
+  });
+
+  loadList();
+</script>
+</body>
+</html>
