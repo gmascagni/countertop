@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/logo-espresso-banner.png" alt="Countertop Picture Show" width="760" />
+  <img src="docs/assets/logo-framed-picture.png" alt="Countertop Picture Show" width="780" />
 </p>
 
 <h1 align="center">Countertop Picture Show</h1>
