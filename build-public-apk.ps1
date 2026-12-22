@@ -68,7 +68,7 @@ try {
   Write-Host "Building clean PUBLIC APK (scenic samples only, no secrets)..."
   Push-Location $androidDir
   try {
-    & $gradle assembleDebug --no-daemon
+    & $gradle clean assembleDebug --no-daemon
     if ($LASTEXITCODE -ne 0) { throw "Gradle build failed with exit code $LASTEXITCODE" }
   } finally {
     Pop-Location
@@ -77,8 +77,22 @@ try {
   New-Item -ItemType Directory -Force -Path $outDir | Out-Null
   $apkBuilt = Join-Path $androidDir "app\build\outputs\apk\debug\app-debug.apk"
   Copy-Item -Force $apkBuilt $outApk
+
+  # Self-verify APK contains ONLY scenic samples and NO API key
+  Add-Type -AssemblyName System.IO.Compression.FileSystem
+  $zip = [System.IO.Compression.ZipFile]::OpenRead($outApk)
+  try {
+    $cfgEntry = $zip.GetEntry("assets/config.json")
+    $sr = New-Object System.IO.StreamReader($cfgEntry.Open())
+    $cfgTxt = $sr.ReadToEnd(); $sr.Close()
+    if ($cfgTxt -match 'AIza') { throw "SECURITY ABORT: API key detected in public APK!" }
+    $nonSample = $zip.Entries | Where-Object { $_.FullName -like "assets/photos/*" -and $_.FullName -notlike "assets/photos/sample_*" }
+    if ($nonSample) { throw "PRIVACY ABORT: Non-sample photo detected in public APK: $($nonSample[0].FullName)" }
+    $sampleCount = ($zip.Entries | Where-Object { $_.FullName -like "assets/photos/sample_*" }).Count
+  } finally { $zip.Dispose() }
+
   $sizeMb = [math]::Round((Get-Item $outApk).Length / 1MB, 1)
-  Write-Host "Public APK ready: $outApk ($sizeMb MB)"
+  Write-Host "Verified clean Public APK: $outApk ($sizeMb MB, $sampleCount scenic samples, 0 secrets)"
 } finally {
   # Always restore personal local photos & config.json untouched!
   if (Test-Path $photosDir) { Remove-Item -Recurse -Force $photosDir }

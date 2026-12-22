@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-<title>Mascagni Kitchen Hub · Send Photos &amp; Videos</title>
+<title>Countertop Picture Show &middot; Send Photos &amp; Videos</title>
+<link rel="icon" type="image/png" href="/assets/app_icon.png">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -18,11 +19,25 @@
     text-align: center;
     margin-bottom: 18px;
   }
+  .head-brand {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin-bottom: 6px;
+  }
+  .head-logo {
+    width: 54px;
+    height: 54px;
+    border-radius: 4px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+    flex-shrink: 0;
+  }
   .head h1 {
     font-size: 24px;
     font-weight: 800;
     letter-spacing: 0.6px;
-    color: #f8fafc;
+    color: #f8e4a8;
   }
   .head p {
     font-size: 14px;
@@ -162,7 +177,10 @@
 <body>
 <div class="wrap">
   <div class="head">
-    <h1>&#128248; Mascagni Kitchen Hub</h1>
+    <div class="head-brand">
+      <img class="head-logo" src="/assets/app_icon.png" alt="Countertop Picture Show">
+      <h1>Countertop Picture Show</h1>
+    </div>
     <p>Send photos &amp; videos directly from your phone over Wi-Fi</p>
     <span class="opt-pill">&#10024; Auto-Optimized to 1400px HD JPEG for Photo Frame</span>
   </div>
@@ -176,7 +194,7 @@
   <div class="log-list" id="logList"></div>
 
   <div class="sec-head">
-    <h2>On Kitchen Hub (<span id="photoCount">0</span>)</h2>
+    <h2>On Countertop (<span id="photoCount">0</span>)</h2>
     <button class="mini-btn" onclick="loadGallery()">&#8635; Refresh</button>
   </div>
   <div class="grid" id="galleryGrid"></div>
