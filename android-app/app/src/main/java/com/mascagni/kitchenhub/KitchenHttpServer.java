@@ -3,10 +3,14 @@ package com.mascagni.kitchenhub;
 import android.content.Context;
 import android.content.res.AssetFileDescriptor;
 import android.content.res.AssetManager;
+import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Matrix;
 import android.media.ExifInterface;
+import android.os.SystemClock;
 import android.util.Base64;
 import fi.iki.elonen.NanoHTTPD;
+import okhttp3.Call;
 import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
@@ -18,7 +22,9 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
+import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URLDecoder;
@@ -40,29 +46,36 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
-import java.util.concurrent.ExecutorService;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.RejectedExecutionHandler;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.Collections;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class KitchenHttpServer extends NanoHTTPD {
+    private static volatile OkHttpClient sharedBaseHttp = null;
+    private static final Object HTTP_INIT_LOCK = new Object();
+
     private final Context ctx;
     private final AssetManager assets;
+    private final FlightRecorder diag;
     private final OkHttpClient http;
     private final OkHttpClient streamHttp;
     private final File ttsCacheDir;
     private final File parksCacheDir;
+    private final File scaledPhotosCacheDir;
     private final File userPhotosDir;
     private String geminiApiKey = "";
     private final Map<String, int[]> photoDimCache = new ConcurrentHashMap<>();
-    private final ExecutorService httpPool;
+    private final ThreadPoolExecutor httpPool;
 
-    private long weatherTs = 0;
-    private String weatherJson = null;
+    private final Object weatherLock = new Object();
+    private volatile long weatherTs = 0;
+    private volatile String weatherJson = null;
 
     private static final String[] SOMA_HOSTS = {
         "ice6.somafm.com", "ice4.somafm.com", "ice2.somafm.com", "ice5.somafm.com"
@@ -117,41 +130,57 @@ public class KitchenHttpServer extends NanoHTTPD {
         return null;
     }
 
-    private OkHttpClient buildHttpClient(long readTimeoutSec) {
-        OkHttpClient.Builder b = new OkHttpClient.Builder()
-            .connectTimeout(10, TimeUnit.SECONDS)
-            .readTimeout(readTimeoutSec, TimeUnit.SECONDS)
-            .followRedirects(true);
-        try {
-            X509TrustManager tm = loadModernTrustManager();
-            if (tm != null) {
-                Provider p = Conscrypt.newProvider();
-                SSLContext sc = SSLContext.getInstance("TLS", p);
-                sc.init(null, new TrustManager[]{tm}, null);
-                b.sslSocketFactory(sc.getSocketFactory(), tm);
-            }
-        } catch (Throwable ignored) {}
-        return b.build();
+    private OkHttpClient getSharedBaseHttp() {
+        OkHttpClient existing = sharedBaseHttp;
+        if (existing != null) return existing;
+        synchronized (HTTP_INIT_LOCK) {
+            existing = sharedBaseHttp;
+            if (existing != null) return existing;
+            OkHttpClient.Builder b = new OkHttpClient.Builder()
+                .connectTimeout(10, TimeUnit.SECONDS)
+                .readTimeout(15, TimeUnit.SECONDS)
+                .followRedirects(true);
+            try {
+                X509TrustManager tm = loadModernTrustManager();
+                if (tm != null) {
+                    Provider p = Conscrypt.newProvider();
+                    SSLContext sc = SSLContext.getInstance("TLS", p);
+                    sc.init(null, new TrustManager[]{tm}, null);
+                    b.sslSocketFactory(sc.getSocketFactory(), tm);
+                }
+            } catch (Throwable ignored) {}
+            existing = b.build();
+            sharedBaseHttp = existing;
+            return existing;
+        }
     }
 
     public KitchenHttpServer(Context context, int port) {
+        this(context, port, FlightRecorder.get(context));
+    }
+
+    public KitchenHttpServer(Context context, int port, FlightRecorder diag) {
         super(port);
         this.ctx = context.getApplicationContext();
         this.assets = this.ctx.getAssets();
-        this.http = buildHttpClient(15);
-        this.streamHttp = buildHttpClient(0);
+        this.diag = diag != null ? diag : FlightRecorder.get(this.ctx);
+        this.http = getSharedBaseHttp();
+        // Share connection pool & dispatcher with base client; enforce 20s readTimeout so dead radio streams never pin threads forever
+        this.streamHttp = this.http.newBuilder().readTimeout(20, TimeUnit.SECONDS).build();
 
         this.ttsCacheDir = new File(ctx.getCacheDir(), "tts");
         this.parksCacheDir = new File(ctx.getCacheDir(), "parks");
+        this.scaledPhotosCacheDir = new File(ctx.getCacheDir(), "photo_scaled");
         this.userPhotosDir = new File(ctx.getFilesDir(), "user_photos");
         ttsCacheDir.mkdirs();
         parksCacheDir.mkdirs();
+        scaledPhotosCacheDir.mkdirs();
         userPhotosDir.mkdirs();
 
-        // Bounded thread pool prevents NanoHTTPD from spawning unbounded threads on rapid video range requests
+        // 16 core / 48 max daemon threads with tiny queue (16) so workers scale immediately and NEVER freeze the accept thread!
         ThreadPoolExecutor pool = new ThreadPoolExecutor(
-            4, 24, 30L, TimeUnit.SECONDS,
-            new LinkedBlockingQueue<Runnable>(128),
+            16, 48, 30L, TimeUnit.SECONDS,
+            new LinkedBlockingQueue<Runnable>(16),
             new ThreadFactory() {
                 private int idx = 0;
                 @Override public Thread newThread(Runnable r) {
@@ -160,7 +189,17 @@ public class KitchenHttpServer extends NanoHTTPD {
                     return t;
                 }
             },
-            new ThreadPoolExecutor.CallerRunsPolicy()
+            new RejectedExecutionHandler() {
+                @Override public void rejectedExecution(Runnable r, ThreadPoolExecutor executor) {
+                    if (KitchenHttpServer.this.diag != null) {
+                        KitchenHttpServer.this.diag.log("HTTP", "POOL_REJECTED",
+                            "active=" + executor.getActiveCount() + " queued=" + executor.getQueue().size());
+                    }
+                    if (r instanceof ClientHandler) {
+                        try { ((ClientHandler) r).close(); } catch (Throwable ignored) {}
+                    }
+                }
+            }
         );
         pool.allowCoreThreadTimeOut(true);
         this.httpPool = pool;
@@ -208,10 +247,20 @@ public class KitchenHttpServer extends NanoHTTPD {
         warmThread.start();
     }
 
+    public int getActiveWorkerCount() {
+        return httpPool != null ? httpPool.getActiveCount() : 0;
+    }
+
+    public int getQueuedTaskCount() {
+        return httpPool != null ? httpPool.getQueue().size() : 0;
+    }
+
     @Override
     public void stop() {
         super.stop();
         try { httpPool.shutdownNow(); } catch (Throwable ignored) {}
+        try { http.dispatcher().cancelAll(); } catch (Throwable ignored) {}
+        try { http.connectionPool().evictAll(); } catch (Throwable ignored) {}
     }
 
     private void loadConfig() {
@@ -228,8 +277,22 @@ public class KitchenHttpServer extends NanoHTTPD {
         Method method = session.getMethod();
         Map<String, String> params = session.getParms();
 
+        long t0 = SystemClock.elapsedRealtime();
         try {
             if (method == Method.GET && uri.equals("/api/health")) return jsonResponse(Response.Status.OK, "{\"ok\":true}");
+            if (method == Method.GET && (uri.equals("/diagnostics") || uri.equals("/diagnostics.html"))) return serveAsset("web/diagnostics.html");
+            if (method == Method.GET && uri.equals("/api/diagnostics")) return jsonResponse(Response.Status.OK, diag.buildDiagnosticsPayload(getActiveWorkerCount(), getQueuedTaskCount()).toString());
+            if (method == Method.GET && uri.equals("/api/diagnostics/raw")) {
+                Response r = newFixedLengthResponse(Response.Status.OK, "text/plain; charset=utf-8", diag.readRawLogs());
+                r.addHeader("Content-Disposition", "attachment; filename=\"countertop-diag.txt\"");
+                r.addHeader("Cache-Control", "no-store");
+                r.setKeepAlive(false);
+                return r;
+            }
+            if (method == Method.POST && uri.equals("/api/diagnostics/clear")) {
+                diag.clearLogs();
+                return jsonResponse(Response.Status.OK, "{\"ok\":true}");
+            }
             if (method == Method.GET && uri.equals("/api/weather")) return handleWeather();
             if (method == Method.GET && uri.equals("/api/stream")) return handleStream(params.get("ch"));
             if (method == Method.GET && uri.equals("/api/tts")) return handleTts(session, params.get("text"));
@@ -250,7 +313,13 @@ public class KitchenHttpServer extends NanoHTTPD {
             String assetPath = uri.equals("/") ? "web/index.html" : "web/" + uri.replaceFirst("^/+", "");
             return serveAsset(assetPath);
         } catch (Exception e) {
+            if (diag != null) diag.log("HTTP", "SERVE_ERR", uri + " -> " + e.getClass().getSimpleName() + ": " + e.getMessage());
             return jsonResponse(Response.Status.INTERNAL_ERROR, "{\"error\":\"" + escapeJson(e.getMessage()) + "\"}");
+        } finally {
+            long dur = SystemClock.elapsedRealtime() - t0;
+            if (dur > 5000L && !uri.equals("/api/stream") && diag != null) {
+                diag.log("HTTP", "SLOW_REQ", uri + " took " + dur + "ms");
+            }
         }
     }
 
@@ -258,6 +327,15 @@ public class KitchenHttpServer extends NanoHTTPD {
         if (weatherJson != null && System.currentTimeMillis() - weatherTs < 10 * 60 * 1000) {
             return jsonResponse(Response.Status.OK, weatherJson);
         }
+        synchronized (weatherLock) {
+            if (weatherJson != null && System.currentTimeMillis() - weatherTs < 10 * 60 * 1000) {
+                return jsonResponse(Response.Status.OK, weatherJson);
+            }
+            return fetchWeatherLocked();
+        }
+    }
+
+    private Response fetchWeatherLocked() {
         try {
             String wUrl = "https://api.open-meteo.com/v1/forecast?latitude=34.0754&longitude=-84.2941&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,is_day&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=America%2FNew_York";
             String aqUrl = "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=34.0754&longitude=-84.2941&current=us_aqi";
@@ -359,13 +437,23 @@ public class KitchenHttpServer extends NanoHTTPD {
                 .trim();
     }
 
-    private long newsTs = 0;
-    private String newsJson = null;
+    private final Object newsLock = new Object();
+    private volatile long newsTs = 0;
+    private volatile String newsJson = null;
 
     private Response handleNews() {
         if (newsJson != null && System.currentTimeMillis() - newsTs < 15 * 60 * 1000) {
             return jsonResponse(Response.Status.OK, newsJson);
         }
+        synchronized (newsLock) {
+            if (newsJson != null && System.currentTimeMillis() - newsTs < 15 * 60 * 1000) {
+                return jsonResponse(Response.Status.OK, newsJson);
+            }
+            return fetchNewsLocked();
+        }
+    }
+
+    private Response fetchNewsLocked() {
         try {
             String xml = fetchText("https://news.google.com/rss?hl=en-US&gl=US&ceid=US:en");
             JSONArray items = new JSONArray();
@@ -385,8 +473,8 @@ public class KitchenHttpServer extends NanoHTTPD {
         }
     }
 
-    private long techMp3Ts = 0;
-    private String techMp3Url = null;
+    private volatile long techMp3Ts = 0;
+    private volatile String techMp3Url = null;
 
     private String resolveLatestTechMp3() {
         if (techMp3Url != null && System.currentTimeMillis() - techMp3Ts < 30 * 60 * 1000) return techMp3Url;
@@ -441,11 +529,23 @@ public class KitchenHttpServer extends NanoHTTPD {
                     .url(target)
                     .header("User-Agent", "VLC/3.0.20 LibVLC/3.0.20")
                     .build();
-                okhttp3.Response resp = streamHttp.newCall(req).execute();
+                final Call call = streamHttp.newCall(req);
+                final okhttp3.Response resp = call.execute();
                 if (resp.isSuccessful() && resp.body() != null) {
                     String ct = resp.header("Content-Type", "audio/mpeg");
-                    Response r = newChunkedResponse(Response.Status.OK, ct, resp.body().byteStream());
+                    final AtomicBoolean closed = new AtomicBoolean(false);
+                    InputStream wrapped = new FilterInputStream(resp.body().byteStream()) {
+                        @Override public void close() throws IOException {
+                            if (closed.compareAndSet(false, true)) {
+                                try { super.close(); } catch (Throwable ignored) {}
+                                try { call.cancel(); } catch (Throwable ignored) {}
+                                try { resp.close(); } catch (Throwable ignored) {}
+                            }
+                        }
+                    };
+                    Response r = newChunkedResponse(Response.Status.OK, ct, wrapped);
                     r.addHeader("Cache-Control", "no-store");
+                    r.setKeepAlive(false);
                     return r;
                 }
                 resp.close();
@@ -816,6 +916,7 @@ public class KitchenHttpServer extends NanoHTTPD {
             obj.put("ip", ip);
             obj.put("port", port);
             obj.put("uploadUrl", "http://" + ip + ":" + port + "/upload.html");
+            obj.put("diagnosticsUrl", "http://" + ip + ":" + port + "/diagnostics");
             return jsonResponse(Response.Status.OK, obj.toString());
         } catch (Exception e) {
             return jsonResponse(Response.Status.OK, "{\"ip\":\"127.0.0.1\",\"port\":8080,\"uploadUrl\":\"http://127.0.0.1:8080/upload.html\"}");
@@ -847,6 +948,9 @@ public class KitchenHttpServer extends NanoHTTPD {
                 try { contentLen = Long.parseLong(clHeader.trim()); } catch (Exception ignored) {}
             }
             long maxBytes = 40L * 1024L * 1024L;
+            if (contentLen <= 0) {
+                return jsonResponse(Response.Status.BAD_REQUEST, "{\"ok\":false,\"error\":\"Missing Content-Length\"}");
+            }
             if (contentLen > maxBytes) {
                 return jsonResponse(Response.Status.BAD_REQUEST, "{\"ok\":false,\"error\":\"File exceeds 40 MB limit\"}");
             }
@@ -855,8 +959,8 @@ public class KitchenHttpServer extends NanoHTTPD {
             long written = 0;
             byte[] buf = new byte[16384];
             try (FileOutputStream fos = new FileOutputStream(dest)) {
-                while (contentLen < 0 || written < contentLen) {
-                    int toRead = (contentLen >= 0) ? (int) Math.min(buf.length, contentLen - written) : buf.length;
+                while (written < contentLen) {
+                    int toRead = (int) Math.min(buf.length, contentLen - written);
                     int r = in.read(buf, 0, toRead);
                     if (r <= 0) break;
                     written += r;
@@ -865,6 +969,9 @@ public class KitchenHttpServer extends NanoHTTPD {
                     }
                     fos.write(buf, 0, r);
                 }
+            } catch (Exception uploadEx) {
+                try { dest.delete(); } catch (Throwable ignored) {}
+                throw uploadEx;
             }
             if (written == 0) {
                 dest.delete();
@@ -960,17 +1067,78 @@ public class KitchenHttpServer extends NanoHTTPD {
         return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "Track not found");
     }
 
+    /**
+     * Downscale oversized user/SD photos (>1920px edge) to prevent 12-48MP phone uploads from
+     * allocating 48-192MB of raw RGBA GPU texture memory inside WebView and triggering LMK SIGKILL.
+     */
+    private File maybeDownscalePhoto(File src) {
+        if (src == null || !src.isFile()) return src;
+        String lower = src.getName().toLowerCase(Locale.US);
+        if (!(lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".png") || lower.endsWith(".webp"))) {
+            return src;
+        }
+        try {
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(src.getAbsolutePath(), bounds);
+            int maxEdge = Math.max(bounds.outWidth, bounds.outHeight);
+            if (maxEdge <= 1920 || bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                return src;
+            }
+            String cacheKey = md5(src.getAbsolutePath() + ":" + src.length() + ":" + src.lastModified());
+            File cached = new File(scaledPhotosCacheDir, cacheKey + ".jpg");
+            if (cached.exists() && cached.length() > 1000) return cached;
+
+            int inSample = 1;
+            while ((maxEdge / (inSample * 2)) >= 1400) inSample *= 2;
+            BitmapFactory.Options dec = new BitmapFactory.Options();
+            dec.inSampleSize = inSample;
+            dec.inPreferredConfig = Bitmap.Config.RGB_565;
+            Bitmap bmp = BitmapFactory.decodeFile(src.getAbsolutePath(), dec);
+            if (bmp == null) return src;
+            try {
+                // Respect EXIF orientation if JPEG
+                if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) {
+                    try {
+                        ExifInterface exif = new ExifInterface(src.getAbsolutePath());
+                        int orient = exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL);
+                        int deg = orient == ExifInterface.ORIENTATION_ROTATE_90 ? 90
+                            : orient == ExifInterface.ORIENTATION_ROTATE_180 ? 180
+                            : orient == ExifInterface.ORIENTATION_ROTATE_270 ? 270 : 0;
+                        if (deg != 0) {
+                            Matrix m = new Matrix();
+                            m.postRotate(deg);
+                            Bitmap rot = Bitmap.createBitmap(bmp, 0, 0, bmp.getWidth(), bmp.getHeight(), m, true);
+                            if (rot != bmp) { bmp.recycle(); bmp = rot; }
+                        }
+                    } catch (Throwable ignored) {}
+                }
+                File tmp = new File(scaledPhotosCacheDir, cacheKey + ".tmp");
+                try (FileOutputStream fos = new FileOutputStream(tmp)) {
+                    bmp.compress(Bitmap.CompressFormat.JPEG, 86, fos);
+                }
+                if (tmp.renameTo(cached) || (cached.exists() && cached.length() > 1000)) {
+                    return cached;
+                }
+            } finally {
+                if (bmp != null && !bmp.isRecycled()) bmp.recycle();
+            }
+        } catch (Throwable ignored) {}
+        return src;
+    }
+
     private Response handlePhotoFile(IHTTPSession session, String rawName) {
         try {
             String name = new File(URLDecoder.decode(rawName, "UTF-8")).getName();
             if (sdPhotoMap.containsKey(name)) {
                 File sf = sdPhotoMap.get(name);
                 if (sf != null && sf.exists()) {
-                    FileInputStream fis = new FileInputStream(sf);
+                    File toServe = maybeDownscalePhoto(sf);
+                    FileInputStream fis = new FileInputStream(toServe);
                     try {
-                        Response r = serveStreamWithRange(session, fis, sf.length(), guessMime(sf.getName()));
+                        Response r = serveStreamWithRange(session, fis, toServe.length(), guessMime(toServe.getName()));
                         r.addHeader("Cache-Control", "no-store");
-                        r.addHeader("Connection", "close");
+                        r.setKeepAlive(false);
                         return r;
                     } catch (Exception ex) {
                         try { fis.close(); } catch (Exception ignored) {}
@@ -981,26 +1149,32 @@ public class KitchenHttpServer extends NanoHTTPD {
             String mime = guessMime(name);
             File uf = new File(userPhotosDir, name);
             if (uf.exists() && uf.isFile()) {
-                FileInputStream fis = new FileInputStream(uf);
+                File toServe = maybeDownscalePhoto(uf);
+                FileInputStream fis = new FileInputStream(toServe);
                 try {
-                    Response r = serveStreamWithRange(session, fis, uf.length(), mime);
+                    Response r = serveStreamWithRange(session, fis, toServe.length(), guessMime(toServe.getName()));
                     r.addHeader("Cache-Control", "no-store");
-                    r.addHeader("Connection", "close");
+                    r.setKeepAlive(false);
                     return r;
                 } catch (Exception ex) {
                     try { fis.close(); } catch (Exception ignored) {}
                     throw ex;
                 }
             }
+            AssetFileDescriptor afd = null;
             try {
-                AssetFileDescriptor afd = assets.openFd("photos/" + name);
+                afd = assets.openFd("photos/" + name);
+            } catch (FileNotFoundException compressedOrMissing) {
+                afd = null;
+            }
+            if (afd != null) {
                 InputStream is = null;
                 try {
                     long total = afd.getLength();
                     is = afd.createInputStream();
                     Response r = serveStreamWithRange(session, is, total, mime);
                     r.addHeader("Cache-Control", "no-store");
-                    r.addHeader("Connection", "close");
+                    r.setKeepAlive(false);
                     return r;
                 } catch (Exception streamEx) {
                     if (is != null) {
@@ -1010,12 +1184,12 @@ public class KitchenHttpServer extends NanoHTTPD {
                     }
                     throw streamEx;
                 }
-            } catch (Exception fdEx) {
+            } else {
                 try (InputStream is = assets.open("photos/" + name)) {
-                    byte[] bytes = readAllBytes(is);
+                    byte[] bytes = readAllBytesCapped(is, 16 * 1024 * 1024);
                     Response r = serveByteArrayWithRange(session, bytes, mime);
                     r.addHeader("Cache-Control", "no-store");
-                    r.addHeader("Connection", "close");
+                    r.setKeepAlive(false);
                     return r;
                 }
             }
@@ -1026,38 +1200,74 @@ public class KitchenHttpServer extends NanoHTTPD {
 
     private Response serveStreamWithRange(IHTTPSession session, InputStream is, long total, String mime) throws IOException {
         String range = session.getHeaders().get("range");
-        if (range != null && range.startsWith("bytes=")) {
-            try {
-                String[] parts = range.substring(6).split("-", -1);
-                long start = parts[0].isEmpty() ? 0 : Long.parseLong(parts[0]);
-                long end = (parts.length > 1 && !parts[1].isEmpty()) ? Long.parseLong(parts[1]) : total - 1;
-                if (end >= total) end = total - 1;
-                if (start < 0 || start > end) start = 0;
-                long skipped = 0;
-                while (skipped < start) {
-                    long n = is.skip(start - skipped);
-                    if (n <= 0) break;
-                    skipped += n;
-                }
-                long len = (end - start) + 1;
-                Response r = newFixedLengthResponse(Response.Status.PARTIAL_CONTENT, mime, is, len);
-                r.addHeader("Content-Range", "bytes " + start + "-" + end + "/" + total);
-                r.addHeader("Accept-Ranges", "bytes");
-                return r;
-            } catch (Exception ignored) {}
+        if (range != null && range.startsWith("bytes=") && total > 0) {
+            String spec = range.substring(6).trim();
+            int comma = spec.indexOf(',');
+            if (comma >= 0) spec = spec.substring(0, comma).trim();
+            String[] parts = spec.split("-", -1);
+            if (parts.length == 2) {
+                try {
+                    long start, end;
+                    if (parts[0].isEmpty() && !parts[1].isEmpty()) {
+                        // RFC 7233 suffix range: bytes=-500 (used by HTML5 <video> for MP4 moov atom!)
+                        long suffix = Long.parseLong(parts[1]);
+                        if (suffix <= 0) {
+                            try { is.close(); } catch (Throwable ignored) {}
+                            Response r416 = newFixedLengthResponse(Response.Status.RANGE_NOT_SATISFIABLE, "text/plain", "Invalid range");
+                            r416.addHeader("Content-Range", "bytes */" + total);
+                            r416.setKeepAlive(false);
+                            return r416;
+                        }
+                        start = Math.max(0L, total - suffix);
+                        end = total - 1;
+                    } else if (!parts[0].isEmpty()) {
+                        start = Long.parseLong(parts[0]);
+                        end = parts[1].isEmpty() ? total - 1 : Long.parseLong(parts[1]);
+                    } else {
+                        start = 0; end = total - 1;
+                    }
+                    if (end >= total) end = total - 1;
+                    if (start < 0 || start >= total || start > end) {
+                        try { is.close(); } catch (Throwable ignored) {}
+                        Response r416 = newFixedLengthResponse(Response.Status.RANGE_NOT_SATISFIABLE, "text/plain", "Range not satisfiable");
+                        r416.addHeader("Content-Range", "bytes */" + total);
+                        r416.setKeepAlive(false);
+                        return r416;
+                    }
+                    long skipped = 0;
+                    while (skipped < start) {
+                        long n = is.skip(start - skipped);
+                        if (n <= 0) {
+                            if (is.read() == -1) break;
+                            n = 1;
+                        }
+                        skipped += n;
+                    }
+                    if (skipped != start) {
+                        try { is.close(); } catch (Throwable ignored) {}
+                        throw new IOException("Short skip: expected " + start + " got " + skipped);
+                    }
+                    long len = (end - start) + 1;
+                    Response r = newFixedLengthResponse(Response.Status.PARTIAL_CONTENT, mime, is, len);
+                    r.addHeader("Content-Range", "bytes " + start + "-" + end + "/" + total);
+                    r.addHeader("Accept-Ranges", "bytes");
+                    r.setKeepAlive(false);
+                    return r;
+                } catch (NumberFormatException ignored) {}
+            }
         }
         Response r = newFixedLengthResponse(Response.Status.OK, mime, is, total);
         r.addHeader("Accept-Ranges", "bytes");
+        r.setKeepAlive(false);
         return r;
     }
 
     private Response serveAsset(String assetPath) {
-        try {
-            InputStream is = assets.open(assetPath);
-            byte[] bytes = readAllBytes(is);
-            is.close();
+        try (InputStream is = assets.open(assetPath)) {
+            byte[] bytes = readAllBytesCapped(is, 8 * 1024 * 1024);
             Response r = newFixedLengthResponse(Response.Status.OK, guessMime(assetPath), new ByteArrayInputStream(bytes), bytes.length);
             r.addHeader("Cache-Control", assetPath.endsWith(".html") ? "no-cache" : "public, max-age=86400");
+            r.setKeepAlive(false);
             return r;
         } catch (Exception e) {
             return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "Not found");
@@ -1066,36 +1276,65 @@ public class KitchenHttpServer extends NanoHTTPD {
 
     private Response serveByteArrayWithRange(IHTTPSession session, byte[] data, String mime) {
         String range = session.getHeaders().get("range");
-        if (range != null && range.startsWith("bytes=")) {
+        if (range != null && range.startsWith("bytes=") && data.length > 0) {
             try {
                 String[] parts = range.substring(6).split("-", -1);
-                int start = parts[0].isEmpty() ? 0 : Integer.parseInt(parts[0]);
-                int end = (parts.length > 1 && !parts[1].isEmpty()) ? Integer.parseInt(parts[1]) : data.length - 1;
+                int start, end;
+                if (parts[0].isEmpty() && parts.length > 1 && !parts[1].isEmpty()) {
+                    int suffix = Integer.parseInt(parts[1]);
+                    start = Math.max(0, data.length - suffix);
+                    end = data.length - 1;
+                } else {
+                    start = parts[0].isEmpty() ? 0 : Integer.parseInt(parts[0]);
+                    end = (parts.length > 1 && !parts[1].isEmpty()) ? Integer.parseInt(parts[1]) : data.length - 1;
+                }
                 if (end >= data.length) end = data.length - 1;
-                if (start < 0 || start > end) start = 0;
+                if (start < 0 || start >= data.length || start > end) {
+                    Response r416 = newFixedLengthResponse(Response.Status.RANGE_NOT_SATISFIABLE, "text/plain", "Range not satisfiable");
+                    r416.addHeader("Content-Range", "bytes */" + data.length);
+                    r416.setKeepAlive(false);
+                    return r416;
+                }
                 int len = (end - start) + 1;
                 Response r = newFixedLengthResponse(Response.Status.PARTIAL_CONTENT, mime, new ByteArrayInputStream(data, start, len), len);
                 r.addHeader("Content-Range", "bytes " + start + "-" + end + "/" + data.length);
                 r.addHeader("Accept-Ranges", "bytes");
+                r.setKeepAlive(false);
                 return r;
             } catch (Exception ignored) {}
         }
         Response r = newFixedLengthResponse(Response.Status.OK, mime, new ByteArrayInputStream(data), data.length);
         r.addHeader("Accept-Ranges", "bytes");
+        r.setKeepAlive(false);
         return r;
     }
 
     private Response jsonResponse(Response.Status status, String json) {
         Response r = newFixedLengthResponse(status, "application/json; charset=utf-8", json);
         r.addHeader("Cache-Control", "no-store");
+        r.setKeepAlive(false);
         return r;
     }
 
     private String fetchText(String url) throws IOException {
         Request req = new Request.Builder().url(url).header("User-Agent", "KitchenHub/2.0").build();
         try (okhttp3.Response resp = http.newCall(req).execute()) {
-            return resp.body() != null ? resp.body().string() : "";
+            if (resp.body() == null) return "";
+            return new String(readAllBytesCapped(resp.body().byteStream(), 2 * 1024 * 1024), "UTF-8");
         }
+    }
+
+    private static byte[] readAllBytesCapped(InputStream is, int maxBytes) throws IOException {
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        byte[] buf = new byte[16384];
+        int total = 0;
+        int n;
+        while ((n = is.read(buf)) != -1) {
+            total += n;
+            if (total > maxBytes) throw new IOException("Response exceeds limit " + maxBytes);
+            baos.write(buf, 0, n);
+        }
+        return baos.toByteArray();
     }
 
     private static String guessMime(String p) {

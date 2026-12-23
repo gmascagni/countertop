@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Countertop Picture Show · Flight Recorder Diagnostics</title>
+<link rel="icon" type="image/png" href="/assets/app_icon.png">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #070d0a; color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding: 18px; line-height: 1.45; }
+  .wrap { max-width: 1120px; margin: 0 auto; }
+  .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; border-bottom: 1px solid rgba(212,175,55,0.28); padding-bottom: 14px; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand img { width: 44px; height: 44px; border-radius: 4px; }
+  .brand h1 { font-size: 20px; color: #f8e4a8; }
+  .env { font-size: 12px; color: #94a3b8; font-family: monospace; margin-top: 2px; word-break: break-word; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  button, a.btn { background: #13251b; color: #e2e8f0; border: 1px solid rgba(212,175,55,0.4); border-radius: 9px; padding: 8px 13px; font-size: 13px; font-weight: 700; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+  button.primary { background: #d4af37; color: #09100c; border-color: #f8e4a8; }
+  button.danger { background: rgba(153,27,27,0.7); border-color: #f87171; color: #fee2e2; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; margin-bottom: 16px; }
+  .card { background: #0d1a13; border: 1px solid rgba(212,175,55,0.22); border-radius: 12px; padding: 12px 14px; }
+  .card.warn { border-color: #f59e0b; background: rgba(120,53,15,0.22); }
+  .card.crit { border-color: #ef4444; background: rgba(127,29,29,0.28); }
+  .card.ok { border-color: rgba(74,222,128,0.4); }
+  .k { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #94a3b8; font-weight: 700; }
+  .v { font-size: 20px; font-weight: 800; color: #f8fafc; margin-top: 4px; font-family: monospace; }
+  .s { font-size: 11.5px; color: #94a3b8; margin-top: 3px; font-family: monospace; }
+  .alert { background: rgba(127,29,29,0.35); border: 1px solid #f87171; border-radius: 12px; padding: 14px 16px; margin-bottom: 16px; }
+  .alert.clean { background: rgba(20,83,45,0.28); border-color: rgba(74,222,128,0.45); }
+  .alert h2 { font-size: 15px; margin-bottom: 6px; color: #fecaca; }
+  .alert.clean h2 { color: #86efac; }
+  .alert pre { font-family: monospace; font-size: 12px; white-space: pre-wrap; word-break: break-word; color: #e2e8f0; }
+  .filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; align-items: center; }
+  .chip { padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #0f1f16; border: 1px solid rgba(148,163,184,0.3); color: #cbd5e1; cursor: pointer; }
+  .chip.active { background: #d4af37; color: #09100c; border-color: #f8e4a8; }
+  .logbox { background: #040806; border: 1px solid rgba(148,163,184,0.22); border-radius: 12px; padding: 12px; max-height: 520px; overflow: auto; font-family: monospace; font-size: 12px; }
+  .line { padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,0.04); white-space: pre-wrap; word-break: break-word; }
+  .line.CRASH { color: #fca5a5; font-weight: 700; }
+  .line.MEMORY { color: #fde68a; }
+  .line.POWER { color: #93c5fd; }
+  .line.WEBVIEW { color: #f0abfc; }
+  .line.HTTP { color: #fdba74; }
+  .line.JS { color: #fda4af; }
+  .line.HEALTH { color: #94a3b8; }
+  .line.LIFECYCLE { color: #86efac; }
+  #toast { position: fixed; bottom: 18px; right: 18px; background: #16a34a; color: #fff; padding: 10px 16px; border-radius: 10px; font-weight: 700; display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="brand">
+      <img src="/assets/app_icon.png" alt="Countertop">
+      <div>
+        <h1>Countertop Flight Recorder &amp; Diagnostics</h1>
+        <div class="env" id="envLine">Loading telemetry...</div>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="primary" onclick="copyReport()">Copy Report for Support</button>
+      <a class="btn" href="/api/diagnostics/raw" download="countertop-diag.txt">Download Raw Log</a>
+      <button onclick="loadDiag()">Refresh Now</button>
+      <button class="danger" onclick="clearDiag()">Clear Logs</button>
+    </div>
+  </div>
+
+  <div class="cards" id="cards"></div>
+  <div id="uncleanBox"></div>
+  <div id="osExitsBox"></div>
+
+  <div class="filters" id="filters">
+    <span style="font-size:12px;color:#94a3b8;font-weight:700;margin-right:4px;">FILTER:</span>
+    <button class="chip active" onclick="setFilter('ALL', this)">ALL</button>
+    <button class="chip" onclick="setFilter('CRASH', this)">CRASH</button>
+    <button class="chip" onclick="setFilter('MEMORY', this)">MEMORY</button>
+    <button class="chip" onclick="setFilter('LIFECYCLE', this)">LIFECYCLE</button>
+    <button class="chip" onclick="setFilter('POWER', this)">POWER</button>
+    <button class="chip" onclick="setFilter('WEBVIEW', this)">WEBVIEW</button>
+    <button class="chip" onclick="setFilter('HTTP', this)">HTTP</button>
+    <button class="chip" onclick="setFilter('JS', this)">JS</button>
+    <button class="chip" onclick="setFilter('HEALTH', this)">HEALTH</button>
+  </div>
+  <div class="logbox" id="logBox">Loading events...</div>
+</div>
+<div id="toast">Copied diagnostic report!</div>
+
+<script>
+  var latestData = null;
+  var activeFilter = 'ALL';
+
+  function fmtUptime(sec) {
+    sec = Number(sec || 0);
+    var h = Math.floor(sec / 3600);
+    var m = Math.floor((sec % 3600) / 60);
+    var s = sec % 60;
+    return (h > 0 ? h + 'h ' : '') + m + 'm ' + s + 's';
+  }
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  function setFilter(cat, btn) {
+    activeFilter = cat;
+    var chips = document.querySelectorAll('.chip');
+    for (var i = 0; i < chips.length; i++) chips[i].className = 'chip';
+    if (btn) btn.className = 'chip active';
+    renderLogs();
+  }
+
+  function renderLogs() {
+    var box = document.getElementById('logBox');
+    if (!latestData || !latestData.events) { box.textContent = 'No events yet.'; return; }
+    var evs = latestData.events.slice().reverse();
+    var out = [];
+    for (var i = 0; i < evs.length; i++) {
+      var line = evs[i];
+      if (activeFilter !== 'ALL' && line.indexOf('[' + activeFilter + ']') === -1) continue;
+      var cls = 'line';
+      var cats = ['CRASH','MEMORY','POWER','WEBVIEW','HTTP','JS','HEALTH','LIFECYCLE'];
+      for (var c = 0; c < cats.length; c++) {
+        if (line.indexOf('[' + cats[c] + ']') !== -1) { cls += ' ' + cats[c]; break; }
+      }
+      out.push('<div class="' + cls + '">' + esc(line) + '</div>');
+    }
+    box.innerHTML = out.length ? out.join('') : '<div class="line">No events matching ' + esc(activeFilter) + '.</div>';
+  }
+
+  function renderAll(d) {
+    latestData = d;
+    document.getElementById('envLine').textContent = d.env || '';
+    var m = d.live || {};
+    var fdWarn = (m.fds > 0 && m.fdLimit > 0 && m.fds > m.fdLimit * 0.65) ? 'crit' : (m.fds > 350 ? 'warn' : 'ok');
+    var memWarn = m.lowMem ? 'crit' : (m.availMb >= 0 && m.availMb < 160 ? 'warn' : 'ok');
+    var battWarn = (!m.ignoreBattOpt) ? 'warn' : 'ok';
+    document.getElementById('cards').innerHTML =
+      '<div class="card ok"><div class="k">Uptime (Boot #' + esc(m.boot) + ')</div><div class="v">' + fmtUptime(m.uptimeSec) + '</div><div class="s">Screen: ' + (m.screenOn ? 'ON' : 'OFF') + '</div></div>' +
+      '<div class="card ' + memWarn + '"><div class="k">Process RAM (VmRSS)</div><div class="v">' + esc(m.vmRssMb) + ' MB</div><div class="s">Peak ' + esc(m.vmPeakMb) + 'MB · Avail ' + esc(m.availMb) + 'MB' + (m.lowMem ? ' · LOW MEM!' : '') + '</div></div>' +
+      '<div class="card"><div class="k">Native / Java Heap</div><div class="v">' + esc(m.nativeMb) + ' / ' + esc(m.javaMb) + ' MB</div><div class="s">Java Max: ' + esc(m.javaMaxMb) + ' MB</div></div>' +
+      '<div class="card ' + fdWarn + '"><div class="k">Open File Descriptors</div><div class="v">' + esc(m.fds) + '</div><div class="s">Limit: ' + esc(m.fdLimit) + ' · Threads: ' + esc(m.threads) + '</div></div>' +
+      '<div class="card"><div class="k">HTTP Pool</div><div class="v">' + esc(m.httpActive) + ' active</div><div class="s">Queued: ' + esc(m.httpQueued) + '</div></div>' +
+      '<div class="card ' + battWarn + '"><div class="k">Power &amp; Battery</div><div class="v">' + esc(m.battPct) + '% (' + esc(m.plugged) + ')</div><div class="s">Temp: ' + esc(m.battTempC) + 'C · BattOptIgnored: ' + (m.ignoreBattOpt ? 'YES' : 'NO') + '</div></div>';
+
+    var uBox = document.getElementById('uncleanBox');
+    if (d.lastUncleanExit) {
+      var u = d.lastUncleanExit;
+      uBox.innerHTML = '<div class="alert"><h2>Last Unclean Exit Snapshot (Pre-Death State)</h2><pre>' +
+        esc(JSON.stringify(u, null, 2)) + '</pre></div>';
+    } else {
+      uBox.innerHTML = '<div class="alert clean"><h2>No Unclean Exit Detected Since Last Boot</h2><pre>Current JS State: ' + esc(m.jsState || '{}') + '</pre></div>';
+    }
+
+    var oBox = document.getElementById('osExitsBox');
+    if (d.osExitHistory && d.osExitHistory.length) {
+      var lines = d.osExitHistory.map(function(x) {
+        return x.time + ' | ' + x.reason + ' (status=' + x.status + ', rss=' + x.rssMb + 'MB, pss=' + x.pssMb + 'MB) ' + (x.description || '');
+      });
+      oBox.innerHTML = '<div class="alert"><h2>Android OS Process Exit History (API 30+)</h2><pre>' + esc(lines.join('\n')) + '</pre></div>';
+    } else {
+      oBox.innerHTML = '';
+    }
+    renderLogs();
+  }
+
+  function loadDiag() {
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', '/api/diagnostics?t=' + Date.now(), true);
+    xhr.timeout = 8000;
+    xhr.onreadystatechange = function() {
+      if (xhr.readyState === 4 && xhr.status === 200) {
+        try { renderAll(JSON.parse(xhr.responseText)); } catch (e) {}
+      }
+    };
+    xhr.send();
+  }
+
+  function clearDiag() {
+    if (!confirm('Clear saved diagnostic logs?')) return;
+    var xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/diagnostics/clear', true);
+    xhr.onreadystatechange = function() { if (xhr.readyState === 4) loadDiag(); };
+    xhr.send();
+  }
+
+  function copyReport() {
+    if (!latestData) return;
+    var txt = '=== COUNTERTOP DIAGNOSTICS ===\n'
+      + 'ENV: ' + (latestData.env || '') + '\n'
+      + 'LIVE: ' + JSON.stringify(latestData.live || {}) + '\n'
+      + 'LAST_UNCLEAN_EXIT: ' + JSON.stringify(latestData.lastUncleanExit) + '\n'
+      + 'OS_EXIT_HISTORY: ' + JSON.stringify(latestData.osExitHistory || []) + '\n'
+      + 'RECENT_EVENTS:\n' + (latestData.events || []).slice(-60).join('\n');
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(showToast);
+    } else {
+      var ta = document.createElement('textarea');
+      ta.value = txt; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); showToast(); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+  }
+
+  function showToast() {
+    var t = document.getElementById('toast');
+    t.style.display = 'block';
+    setTimeout(function() { t.style.display = 'none'; }, 2200);
+  }
+
+  loadDiag();
+  setInterval(loadDiag, 5000);
+</script>
+</body>
+</html>

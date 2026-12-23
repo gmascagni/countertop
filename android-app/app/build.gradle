@@ -10,8 +10,8 @@ android {
         applicationId "com.mascagni.photoviewer"
         minSdk 23
         targetSdk 34
-        versionCode 6
-        versionName "1.5"
+        versionCode 7
+        versionName "1.6"
     }
 
     buildTypes {
@@ -27,7 +27,7 @@ android {
     }
 
     androidResources {
-        noCompress += ["mp4", "MP4", "jpg", "JPG", "jpeg", "JPEG", "png", "PNG", "webp", "woff2", "mp3"]
+        noCompress += ["mp4", "MP4", "mov", "MOV", "webm", "m4v", "gif", "jpg", "JPG", "jpeg", "JPEG", "png", "PNG", "webp", "woff2", "mp3", "m4a", "wav", "ogg"]
     }
 }
 

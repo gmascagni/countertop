@@ -3,23 +3,25 @@ package com.mascagni.kitchenhub;
 import android.Manifest;
 import android.annotation.TargetApi;
 import android.app.Activity;
-import android.app.AlarmManager;
-import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.media.AudioManager;
 import android.media.MediaRecorder;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.PowerManager;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.webkit.ConsoleMessage;
 import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
@@ -32,29 +34,61 @@ import android.widget.FrameLayout;
 import org.conscrypt.Conscrypt;
 import java.io.File;
 import java.security.Security;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 public class MainActivity extends Activity {
     private static final long WATCHDOG_INTERVAL_MS = 30_000L;
-    private static final long HEARTBEAT_STALL_MS = 70_000L;
-    private static final long MIN_RELOAD_GAP_MS = 30_000L;
+    private static final long HEARTBEAT_STALL_MS = 90_000L;
     private static volatile boolean crashHandlerInstalled = false;
+    private static volatile long activityStartElapsedMs = 0L;
 
+    private static final int SYSTEM_UI_FLAGS =
+        View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+        | View.SYSTEM_UI_FLAG_FULLSCREEN
+        | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+        | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+        | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN;
+
+    private FlightRecorder diag;
     private FrameLayout rootContainer;
     private KitchenHttpServer server;
-    private int serverPort = 8080;
+    private volatile int serverPort = 8080;
     private WebView webView;
     private MediaRecorder recorder;
-    private boolean isRecording = false;
-    private boolean activityResumed = false;
-    private boolean recoveringRenderer = false;
-    private int watchdogReloadAttempts = 0;
-    private long activityStartElapsedMs = 0L;
-    private long lastJsHeartbeatMs = 0L;
-    private long lastSoftReloadMs = 0L;
-    private PowerManager.WakeLock cpuWakeLock;
+    private volatile boolean isRecording = false;
+    private volatile boolean activityResumed = false;
+    private volatile boolean recoveringRenderer = false;
+    private final AtomicInteger watchdogReloadAttempts = new AtomicInteger(0);
+    private final AtomicLong lastJsHeartbeatMs = new AtomicLong(0L);
+    private int watchdogTickCount = 0;
+    private boolean powerReceiverRegistered = false;
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final Runnable autoStopMic = this::stopNativeRecordingAndNotify;
+
+    private final BroadcastReceiver powerScreenReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (intent == null || diag == null) return;
+            String action = intent.getAction();
+            if (Intent.ACTION_SCREEN_OFF.equals(action)) {
+                diag.logSync("POWER", "SCREEN_OFF", "resumed=" + activityResumed);
+            } else if (Intent.ACTION_SCREEN_ON.equals(action)) {
+                diag.log("POWER", "SCREEN_ON", "resumed=" + activityResumed);
+            } else if (Intent.ACTION_POWER_DISCONNECTED.equals(action)) {
+                diag.log("POWER", "POWER_DISCONNECTED", "running on battery");
+            } else if (Intent.ACTION_POWER_CONNECTED.equals(action)) {
+                diag.log("POWER", "POWER_CONNECTED", "charging restored");
+            } else if (Intent.ACTION_BATTERY_LOW.equals(action)) {
+                diag.logSync("POWER", "BATTERY_LOW", "OS signaled low battery");
+            }
+        }
+    };
+
     private final Runnable watchdogRunnable = new Runnable() {
         @Override
         public void run() {
@@ -63,20 +97,38 @@ public class MainActivity extends Activity {
                 getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 hideSystemUI();
                 ensureServerRunning();
-                long now = SystemClock.elapsedRealtime();
-                if (!recoveringRenderer && lastJsHeartbeatMs > 0 && (now - lastJsHeartbeatMs) > HEARTBEAT_STALL_MS) {
-                    if (watchdogReloadAttempts < 2) {
-                        watchdogReloadAttempts++;
-                        lastJsHeartbeatMs = now;
-                        softReloadWebView("wd" + watchdogReloadAttempts);
+
+                int activeHttp = server != null ? server.getActiveWorkerCount() : 0;
+                int queuedHttp = server != null ? server.getQueuedTaskCount() : 0;
+                watchdogTickCount++;
+                // Write atomic heartbeat checkpoint every 30s; write full snapshot line to diag_log.txt every 2 minutes
+                if (diag != null) {
+                    if (watchdogTickCount % 4 == 1) {
+                        diag.logPeriodicSnapshot(activeHttp, queuedHttp);
                     } else {
-                        // Escalate cleanly via official Activity lifecycle so Android rebuilds Window + GPU surface safely
-                        watchdogReloadAttempts = 0;
+                        diag.writeHeartbeatAsync(false, activeHttp, queuedHttp);
+                    }
+                }
+
+                long now = SystemClock.elapsedRealtime();
+                long lastHb = lastJsHeartbeatMs.get();
+                if (!recoveringRenderer && lastHb > 0 && (now - lastHb) > HEARTBEAT_STALL_MS) {
+                    int attempt = watchdogReloadAttempts.incrementAndGet();
+                    lastJsHeartbeatMs.set(now);
+                    if (diag != null) {
+                        diag.logSync("WEBVIEW", "WATCHDOG_STALL", "no JS heartbeat for " + ((now - lastHb) / 1000L) + "s attempt=" + attempt);
+                    }
+                    if (attempt <= 2) {
+                        softReloadWebView("wd" + attempt);
+                    } else {
+                        watchdogReloadAttempts.set(0);
                         recreate();
                         return;
                     }
                 }
-            } catch (Throwable ignored) {}
+            } catch (Throwable t) {
+                if (diag != null) diag.log("CRASH", "WATCHDOG_ERR", String.valueOf(t));
+            }
             mainHandler.postDelayed(this, WATCHDOG_INTERVAL_MS);
         }
     };
@@ -85,31 +137,21 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         activityStartElapsedMs = SystemClock.elapsedRealtime();
+        diag = FlightRecorder.get(this);
+        diag.log("LIFECYCLE", "ON_CREATE", "savedState=" + (savedInstanceState != null));
         installCrashRecoveryHandler();
 
         try {
-            Security.insertProviderAt(Conscrypt.newProvider(), 1);
+            if (Security.getProvider("Conscrypt") == null) {
+                Security.insertProviderAt(Conscrypt.newProvider(), 1);
+            }
         } catch (Throwable ignored) {}
 
-        getWindow().addFlags(
-            WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
-            | WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD
-            | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
-        );
+        applyKeepAwakeFlags();
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
         hideSystemUI();
-
-        // Request Mic & SD Card Storage permissions once on Android 6+
-        if (Build.VERSION.SDK_INT >= 23) {
-            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED
-                || checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(new String[]{
-                    Manifest.permission.RECORD_AUDIO,
-                    Manifest.permission.READ_EXTERNAL_STORAGE
-                }, 101);
-            }
-        }
-
+        registerPowerReceiver();
+        requestMediaPermissionsOnce();
         ensureServerRunning();
 
         rootContainer = new FrameLayout(this);
@@ -119,6 +161,63 @@ public class MainActivity extends Activity {
         createAndAttachWebView();
     }
 
+    private void applyKeepAwakeFlags() {
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (Build.VERSION.SDK_INT >= 27) {
+            setShowWhenLocked(true);
+            setTurnScreenOn(true);
+        } else {
+            @SuppressWarnings("deprecation")
+            int legacyFlags = WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD
+                | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
+                | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON;
+            getWindow().addFlags(legacyFlags);
+        }
+    }
+
+    private void registerPowerReceiver() {
+        if (powerReceiverRegistered) return;
+        try {
+            IntentFilter f = new IntentFilter();
+            f.addAction(Intent.ACTION_SCREEN_OFF);
+            f.addAction(Intent.ACTION_SCREEN_ON);
+            f.addAction(Intent.ACTION_POWER_CONNECTED);
+            f.addAction(Intent.ACTION_POWER_DISCONNECTED);
+            f.addAction(Intent.ACTION_BATTERY_LOW);
+            registerReceiver(powerScreenReceiver, f);
+            powerReceiverRegistered = true;
+        } catch (Throwable ignored) {}
+    }
+
+    private void requestMediaPermissionsOnce() {
+        if (Build.VERSION.SDK_INT < 23) return;
+        SharedPreferences prefs = getSharedPreferences("countertop_prefs", MODE_PRIVATE);
+        if (prefs.getBoolean("media_perm_prompted_v16", false)) return;
+        List<String> needed = new ArrayList<>();
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            needed.add(Manifest.permission.RECORD_AUDIO);
+        }
+        if (Build.VERSION.SDK_INT >= 33) {
+            if (checkSelfPermission(Manifest.permission.READ_MEDIA_IMAGES) != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.READ_MEDIA_IMAGES);
+            }
+            if (checkSelfPermission(Manifest.permission.READ_MEDIA_VIDEO) != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.READ_MEDIA_VIDEO);
+            }
+            if (checkSelfPermission(Manifest.permission.READ_MEDIA_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.READ_MEDIA_AUDIO);
+            }
+        } else {
+            if (checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.READ_EXTERNAL_STORAGE);
+            }
+        }
+        prefs.edit().putBoolean("media_perm_prompted_v16", true).apply();
+        if (!needed.isEmpty()) {
+            requestPermissions(needed.toArray(new String[0]), 101);
+        }
+    }
+
     private void installCrashRecoveryHandler() {
         if (crashHandlerInstalled) return;
         crashHandlerInstalled = true;
@@ -126,18 +225,7 @@ public class MainActivity extends Activity {
         final Context appCtx = getApplicationContext();
         Thread.setDefaultUncaughtExceptionHandler((thread, throwable) -> {
             try {
-                // Only auto-relaunch if the app survived past initial boot (> 8s) to avoid boot loops
-                if (SystemClock.elapsedRealtime() - activityStartElapsedMs > 8_000L) {
-                    Intent relaunch = new Intent(appCtx, MainActivity.class);
-                    relaunch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-                    int flags = PendingIntent.FLAG_ONE_SHOT | PendingIntent.FLAG_CANCEL_CURRENT;
-                    if (Build.VERSION.SDK_INT >= 23) flags |= PendingIntent.FLAG_IMMUTABLE;
-                    PendingIntent pi = PendingIntent.getActivity(appCtx, 4242, relaunch, flags);
-                    AlarmManager am = (AlarmManager) appCtx.getSystemService(Context.ALARM_SERVICE);
-                    if (am != null) {
-                        am.set(AlarmManager.ELAPSED_REALTIME, SystemClock.elapsedRealtime() + 1500L, pi);
-                    }
-                }
+                FlightRecorder.get(appCtx).logExceptionSync("UNCAUGHT_JAVA_" + thread.getName(), throwable);
             } catch (Throwable ignored) {}
             if (prev != null) {
                 prev.uncaughtException(thread, throwable);
@@ -152,20 +240,25 @@ public class MainActivity extends Activity {
         if (server != null) {
             try { server.stop(); } catch (Throwable ignored) {}
             server = null;
+            try { Thread.sleep(150L); } catch (InterruptedException ignored) {}
         }
-        int[] candidatePorts = {serverPort, 8080, 8081, 8082, 8083};
-        for (int p : candidatePorts) {
-            if (p <= 0) continue;
-            KitchenHttpServer candidate = new KitchenHttpServer(this, p);
-            try {
-                candidate.start(15000, false);
-                server = candidate;
-                serverPort = p;
-                return;
-            } catch (Exception e) {
-                try { candidate.stop(); } catch (Exception ignored) {}
+        int[] candidatePorts = {8080, 8081, 8082, 8083};
+        for (int attempt = 0; attempt < 2; attempt++) {
+            for (int p : candidatePorts) {
+                KitchenHttpServer candidate = new KitchenHttpServer(this, p, diag);
+                try {
+                    candidate.start(15000, false);
+                    server = candidate;
+                    serverPort = p;
+                    if (diag != null) diag.log("HTTP", "SERVER_STARTED", "port=" + p);
+                    return;
+                } catch (Exception e) {
+                    try { candidate.stop(); } catch (Exception ignored) {}
+                }
             }
+            try { Thread.sleep(250L); } catch (InterruptedException ignored) {}
         }
+        if (diag != null) diag.logSync("HTTP", "SERVER_BIND_FAILED", "could not bind 8080-8083");
     }
 
     private void softReloadWebView(String tag) {
@@ -176,15 +269,15 @@ public class MainActivity extends Activity {
             createAndAttachWebView();
             return;
         }
-        lastSoftReloadMs = SystemClock.elapsedRealtime();
+        if (diag != null) diag.log("WEBVIEW", "SOFT_RELOAD", "tag=" + tag);
         try {
-            // Top-level navigation inside the EXISTING WebView flushes DOM, JS heap, decoded images,
-            // and WebMediaPlayers cleanly WITHOUT destroying the Android WebView GPU compositor surface!
-            wv.clearCache(true);
+            wv.clearCache(false);
             wv.onResume();
             wv.resumeTimers();
             wv.loadUrl("http://127.0.0.1:" + serverPort + "/?r=" + tag + "_" + System.currentTimeMillis());
-        } catch (Throwable ignored) {}
+        } catch (Throwable t) {
+            if (diag != null) diag.log("WEBVIEW", "SOFT_RELOAD_ERR", String.valueOf(t));
+        }
     }
 
     private void destroyDeadWebViewOnly() {
@@ -226,8 +319,20 @@ public class MainActivity extends Activity {
 
             @JavascriptInterface
             public void heartbeat() {
-                lastJsHeartbeatMs = SystemClock.elapsedRealtime();
-                watchdogReloadAttempts = 0;
+                lastJsHeartbeatMs.set(SystemClock.elapsedRealtime());
+                watchdogReloadAttempts.set(0);
+            }
+
+            @JavascriptInterface
+            public void heartbeatState(String jsonState) {
+                lastJsHeartbeatMs.set(SystemClock.elapsedRealtime());
+                watchdogReloadAttempts.set(0);
+                if (diag != null) diag.updateJsState(jsonState);
+            }
+
+            @JavascriptInterface
+            public void logDiag(String category, String tag, String msg) {
+                if (diag != null) diag.log(category != null ? category : "JS", tag != null ? tag : "EVENT", msg != null ? msg : "");
             }
 
             @JavascriptInterface
@@ -246,7 +351,6 @@ public class MainActivity extends Activity {
 
             @JavascriptInterface
             public void recycleWebView() {
-                // Safe alias: never synchronously destroy/recreate WebView during normal playback
                 runOnUiThread(() -> softReloadWebView("cyc"));
             }
 
@@ -269,9 +373,22 @@ public class MainActivity extends Activity {
             }
         }, "AndroidHub");
 
-        wv.setWebChromeClient(new WebChromeClient());
+        wv.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onConsoleMessage(ConsoleMessage cm) {
+                if (cm != null && diag != null) {
+                    ConsoleMessage.MessageLevel lvl = cm.messageLevel();
+                    if (lvl == ConsoleMessage.MessageLevel.ERROR || lvl == ConsoleMessage.MessageLevel.WARNING) {
+                        diag.logConsole(lvl.name(), cm.message(), cm.lineNumber());
+                    }
+                }
+                return super.onConsoleMessage(cm);
+            }
+        });
+
         wv.setWebViewClient(new WebViewClient() {
-            private void scheduleMainFrameRetry(WebView view) {
+            private void scheduleMainFrameRetry(WebView view, String reason) {
+                if (diag != null) diag.log("WEBVIEW", "MAIN_FRAME_ERR", reason);
                 mainHandler.postDelayed(() -> {
                     if (isFinishing() || view != webView) return;
                     ensureServerRunning();
@@ -284,40 +401,37 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
-                lastJsHeartbeatMs = SystemClock.elapsedRealtime();
-            }
-
-            @Override
-            @SuppressWarnings("deprecation")
-            public void onReceivedError(WebView view, int errorCode, String description, String failingUrl) {
-                if (failingUrl != null && failingUrl.contains("127.0.0.1:" + serverPort + "/")) {
-                    scheduleMainFrameRetry(view);
-                }
+                lastJsHeartbeatMs.set(SystemClock.elapsedRealtime());
+                if (diag != null) diag.log("WEBVIEW", "PAGE_FINISHED", url != null ? url : "");
             }
 
             @Override
             @TargetApi(Build.VERSION_CODES.M)
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 if (request != null && request.isForMainFrame()) {
-                    scheduleMainFrameRetry(view);
+                    String desc = error != null ? (error.getErrorCode() + ":" + error.getDescription()) : "unknown";
+                    scheduleMainFrameRetry(view, desc);
                 }
             }
 
             @Override
             @TargetApi(Build.VERSION_CODES.O)
             public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
-                // Only used when Android actually killed the out-of-process WebView renderer (API 26+)
+                boolean didCrash = detail != null && detail.didCrash();
+                int prio = detail != null ? detail.rendererPriorityAtExit() : -1;
+                if (diag != null) {
+                    diag.logSync("CRASH", "RENDER_PROCESS_GONE", "didCrash=" + didCrash + " priority=" + prio);
+                }
                 if (view == webView && !recoveringRenderer) {
                     recoveringRenderer = true;
                     destroyDeadWebViewOnly();
-                    // Wait 400ms on a separate frame before attaching a new WebView so compositor resets cleanly
                     mainHandler.postDelayed(() -> {
                         recoveringRenderer = false;
                         if (!isFinishing()) {
                             createAndAttachWebView();
                             System.gc();
                         }
-                    }, 400L);
+                    }, 450L);
                 }
                 return true;
             }
@@ -333,33 +447,10 @@ public class MainActivity extends Activity {
             wv.onResume();
             wv.resumeTimers();
         } catch (Throwable ignored) {}
-        lastJsHeartbeatMs = SystemClock.elapsedRealtime();
-        watchdogReloadAttempts = 0;
+        lastJsHeartbeatMs.set(SystemClock.elapsedRealtime());
+        watchdogReloadAttempts.set(0);
         recoveringRenderer = false;
         wv.loadUrl("http://127.0.0.1:" + serverPort + "/");
-    }
-
-    private void acquireWakeLock() {
-        try {
-            if (cpuWakeLock == null) {
-                PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
-                if (pm != null) {
-                    cpuWakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Countertop:KeepAlive");
-                    cpuWakeLock.setReferenceCounted(false);
-                }
-            }
-            if (cpuWakeLock != null && !cpuWakeLock.isHeld()) {
-                cpuWakeLock.acquire();
-            }
-        } catch (Throwable ignored) {}
-    }
-
-    private void releaseWakeLock() {
-        try {
-            if (cpuWakeLock != null && cpuWakeLock.isHeld()) {
-                cpuWakeLock.release();
-            }
-        } catch (Throwable ignored) {}
     }
 
     private void startNativeRecording() {
@@ -378,7 +469,7 @@ public class MainActivity extends Activity {
             recorder.start();
             isRecording = true;
             mainHandler.removeCallbacks(autoStopMic);
-            mainHandler.postDelayed(autoStopMic, 7000); // Auto-send after 7 seconds
+            mainHandler.postDelayed(autoStopMic, 7000);
         } catch (Exception e) {
             isRecording = false;
             stopRecorderOnly();
@@ -413,22 +504,25 @@ public class MainActivity extends Activity {
 
     private void hideSystemUI() {
         View decor = getWindow().getDecorView();
-        decor.setSystemUiVisibility(
-            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-            | View.SYSTEM_UI_FLAG_FULLSCREEN
-            | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-            | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-            | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-        );
+        if ((decor.getSystemUiVisibility() & SYSTEM_UI_FLAGS) != SYSTEM_UI_FLAGS) {
+            decor.setSystemUiVisibility(SYSTEM_UI_FLAGS);
+        }
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        if (diag != null) {
+            diag.log("LIFECYCLE", "CONFIG_CHANGED", "uiMode=" + newConfig.uiMode + " orient=" + newConfig.orientation);
+        }
+        hideSystemUI();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         activityResumed = true;
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        acquireWakeLock();
+        applyKeepAwakeFlags();
         hideSystemUI();
         ensureServerRunning();
         if (webView == null) {
@@ -439,7 +533,8 @@ public class MainActivity extends Activity {
                 webView.resumeTimers();
             } catch (Throwable ignored) {}
         }
-        lastJsHeartbeatMs = SystemClock.elapsedRealtime();
+        lastJsHeartbeatMs.set(SystemClock.elapsedRealtime());
+        if (diag != null) diag.log("LIFECYCLE", "ON_RESUME", "port=" + serverPort);
         mainHandler.removeCallbacks(watchdogRunnable);
         mainHandler.postDelayed(watchdogRunnable, WATCHDOG_INTERVAL_MS);
     }
@@ -448,44 +543,63 @@ public class MainActivity extends Activity {
     protected void onPause() {
         activityResumed = false;
         mainHandler.removeCallbacks(watchdogRunnable);
-        releaseWakeLock();
+        stopRecorderOnly();
+        isRecording = false;
+        if (diag != null) {
+            diag.log("LIFECYCLE", "ON_PAUSE", "isFinishing=" + isFinishing());
+            int a = server != null ? server.getActiveWorkerCount() : 0;
+            int q = server != null ? server.getQueuedTaskCount() : 0;
+            diag.writeHeartbeatAsync(false, a, q);
+        }
         super.onPause();
+    }
+
+    @Override
+    protected void onStop() {
+        if (diag != null) diag.log("LIFECYCLE", "ON_STOP", "isFinishing=" + isFinishing());
+        super.onStop();
     }
 
     @Override
     public void onTrimMemory(int level) {
         super.onTrimMemory(level);
+        if (diag != null) {
+            int a = server != null ? server.getActiveWorkerCount() : 0;
+            int q = server != null ? server.getQueuedTaskCount() : 0;
+            diag.log("MEMORY", "ON_TRIM_MEMORY", FlightRecorder.trimLevelName(level) + " " + diag.collectMetrics(a, q).toString());
+        }
+        // NEVER trigger a peak-RAM page reload during low memory! Trim RAM in-place instead.
         if (webView != null && level >= TRIM_MEMORY_RUNNING_LOW) {
             runOnUiThread(() -> {
-                try { if (webView != null) webView.clearCache(level >= TRIM_MEMORY_RUNNING_CRITICAL); } catch (Throwable ignored) {}
+                try { if (webView != null) webView.clearCache(false); } catch (Throwable ignored) {}
             });
         }
-        if ((level == TRIM_MEMORY_RUNNING_CRITICAL || level >= TRIM_MEMORY_COMPLETE) && activityResumed) {
-            long now = SystemClock.elapsedRealtime();
-            if ((now - lastSoftReloadMs) > MIN_RELOAD_GAP_MS) {
-                evalJs("window.__khSoftReloadRequested = true;");
-            }
+        if (level == TRIM_MEMORY_RUNNING_CRITICAL || level >= TRIM_MEMORY_COMPLETE) {
+            evalJs("if(window.__khEmergencyTrim) window.__khEmergencyTrim();");
         }
     }
 
     @Override
     public void onLowMemory() {
         super.onLowMemory();
+        if (diag != null) {
+            int a = server != null ? server.getActiveWorkerCount() : 0;
+            int q = server != null ? server.getQueuedTaskCount() : 0;
+            diag.logSync("MEMORY", "ON_LOW_MEMORY", diag.collectMetrics(a, q).toString());
+        }
         if (webView != null) {
             runOnUiThread(() -> {
-                try { if (webView != null) webView.clearCache(true); } catch (Throwable ignored) {}
+                try { if (webView != null) webView.clearCache(false); } catch (Throwable ignored) {}
             });
         }
-        if (activityResumed && (SystemClock.elapsedRealtime() - lastSoftReloadMs) > MIN_RELOAD_GAP_MS) {
-            evalJs("window.__khSoftReloadRequested = true;");
-        }
+        evalJs("if(window.__khEmergencyTrim) window.__khEmergencyTrim();");
     }
 
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) {
-            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            applyKeepAwakeFlags();
             hideSystemUI();
         }
     }
@@ -494,9 +608,16 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         activityResumed = false;
         mainHandler.removeCallbacksAndMessages(null);
-        releaseWakeLock();
+        if (powerReceiverRegistered) {
+            try { unregisterReceiver(powerScreenReceiver); } catch (Throwable ignored) {}
+            powerReceiverRegistered = false;
+        }
         stopRecorderOnly();
         destroyDeadWebViewOnly();
+        if (diag != null) {
+            diag.logSync("LIFECYCLE", "ON_DESTROY", "isFinishing=" + isFinishing());
+            diag.writeHeartbeat(true, 0, 0);
+        }
         if (server != null) {
             try { server.stop(); } catch (Throwable ignored) {}
             server = null;

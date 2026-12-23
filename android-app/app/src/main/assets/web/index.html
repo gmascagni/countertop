@@ -2499,6 +2499,8 @@
     color: #bbf7d0;
     border-color: rgba(74, 222, 128, 0.65);
   }
+  body.in-frame .hub,
+  body.in-night .hub,
   body.in-frame .snow-layer,
   body.in-frame .turkey-layer,
   body.in-frame .fireworks-layer,
@@ -3073,12 +3075,12 @@
         <button class="music-btn news-ch" id="st-intl" onclick="toggleStation('intl', 'BBC World News')">&#127758; World</button>
         <button class="music-btn news-ch" id="st-tech" onclick="toggleStation('tech', 'Tech News Briefing')">&#128187; Tech News</button>
       </div>
-      <audio id="radioPlayer" preload="none"></audio>
-      <audio id="ttsFallbackPlayer" preload="none"></audio>
     </div>
   </div>
   </div>
 </div>
+<audio id="radioPlayer" preload="none"></audio>
+<audio id="ttsFallbackPlayer" preload="none"></audio>
 
 <!-- Full Readable Recipe & Story Modal -->
 <div class="reader-modal" id="readerModal" onclick="if(event.target===this) closeReader();">
@@ -3413,8 +3415,6 @@
       return null;
     }
   }
-  document.addEventListener('touchstart', ensureAudioUnlocked, true);
-  document.addEventListener('click', ensureAudioUnlocked, true);
 
   function beep() {
     var ctx = ensureAudioUnlocked();
@@ -3427,6 +3427,10 @@
       gain.gain.value = 0.25;
       osc.connect(gain);
       gain.connect(ctx.destination);
+      osc.onended = function() {
+        try { osc.disconnect(); } catch (e) {}
+        try { gain.disconnect(); } catch (e) {}
+      };
       osc.start(0);
       osc.stop(ctx.currentTime + 0.25);
     } catch (e) {}
@@ -3480,6 +3484,7 @@
       var xhr = new XMLHttpRequest();
       xhr.open('GET', url, true);
       xhr.responseType = 'arraybuffer';
+      xhr.timeout = 10000;
       xhr.onload = function() {
         if (mySid !== ttsSessionId) return;
         if (xhr.status === 200 && xhr.response) {
@@ -3492,6 +3497,7 @@
                 src.connect(ctx.destination);
                 activeTtsSource = src;
                 src.onended = function() {
+                  try { src.disconnect(); } catch (e) {}
                   if (activeTtsSource === src) activeTtsSource = null;
                   if (mySid === ttsSessionId) processTtsQueue();
                 };
@@ -3504,6 +3510,7 @@
         }
       };
       xhr.onerror = function() { if (mySid === ttsSessionId) playTtsElementFallback(url, phrase, mySid); };
+      xhr.ontimeout = function() { if (mySid === ttsSessionId) playTtsElementFallback(url, phrase, mySid); };
       xhr.send();
     } else {
       playTtsElementFallback(url, phrase, mySid);
@@ -4074,6 +4081,14 @@
     var months = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
     var dateStr = days[d.getDay()] + ', ' + months[d.getMonth()] + ' ' + d.getDate();
 
+    // Fast path when fullscreen photo frame or night clock is active: skip ALL hidden dashboard SVG/watch writes!
+    if (inFrame) {
+      document.getElementById('frameClock').textContent = pad(h12) + ':' + pad(m);
+      document.getElementById('frameSub').textContent = dateStr + (weatherSummary ? '  •  ' + weatherSummary : '');
+      return;
+    }
+    if (typeof inNightMode !== 'undefined' && inNightMode) return;
+
     var soonest = getSoonestTimer();
     // Auto-fallback to clock if focused mode is no longer active
     if (dialMode === 'timer' && !soonest) dialMode = (swRunning || swSeconds > 0) ? 'stopwatch' : 'clock';
@@ -4187,8 +4202,25 @@
   var nativeHbTick = 0;
   setInterval(function() {
     nativeHbTick++;
-    if (nativeHbTick % 10 === 0 && window.AndroidHub && window.AndroidHub.heartbeat) {
-      try { window.AndroidHub.heartbeat(); } catch (e) {}
+    if (nativeHbTick % 10 === 0 && window.AndroidHub) {
+      try {
+        if (window.AndroidHub.heartbeatState) {
+          var curUrl = (typeof slideHistory !== 'undefined' && slideHistory.length && historyPos >= 0 && slideHistory[historyPos] && slideHistory[historyPos].urls)
+            ? slideHistory[historyPos].urls[0] : '';
+          window.AndroidHub.heartbeatState(JSON.stringify({
+            inFrame: !!inFrame,
+            inNight: typeof inNightMode !== 'undefined' ? !!inNightMode : false,
+            idx: photoIdx,
+            total: photos.length,
+            slides: typeof slidesSinceRecycle !== 'undefined' ? slidesSinceRecycle : 0,
+            videos: typeof videosSinceRecycle !== 'undefined' ? videosSinceRecycle : 0,
+            repeat: typeof repeatPhotos !== 'undefined' ? !!repeatPhotos : true,
+            url: curUrl
+          }));
+        } else if (window.AndroidHub.heartbeat) {
+          window.AndroidHub.heartbeat();
+        }
+      } catch (e) {}
     }
     // NEVER launch Photo Frame while any timer, stopwatch, sleep sound, or night mode is active!
     if (swRunning || hasActiveTimer() || sleepSoundKey || inNightMode || ringingAlarm) {
@@ -4680,15 +4712,28 @@
     }
   }
 
+  var localTrackErrorStreak = 0;
   function playNextLocalTrack() {
     if (!localTracks.length || currentStation !== 'local') return;
     var track = localTracks[localTrackIdx % localTracks.length];
     localTrackIdx++;
     var player = document.getElementById('radioPlayer');
     document.getElementById('musicStatus').textContent = 'SD: ' + track.title;
-    player.onended = playNextLocalTrack;
-    player.onerror = playNextLocalTrack;
-    player.onplaying = function() { document.getElementById('musicStatus').textContent = 'Playing: ' + track.title; };
+    player.onended = function() { localTrackErrorStreak = 0; playNextLocalTrack(); };
+    player.onerror = function() {
+      localTrackErrorStreak++;
+      if (localTrackErrorStreak >= localTracks.length) {
+        currentStation = null;
+        resetMusicButtons();
+        document.getElementById('musicStatus').textContent = 'SD tracks unavailable';
+        return;
+      }
+      setTimeout(playNextLocalTrack, 600);
+    };
+    player.onplaying = function() {
+      localTrackErrorStreak = 0;
+      document.getElementById('musicStatus').textContent = 'Playing: ' + track.title;
+    };
     player.src = track.url;
     player.volume = ttsBusy ? 0.16 : 1.0;
     player.load();
@@ -4709,13 +4754,15 @@
       return;
     }
     currentStation = 'local';
+    localTrackErrorStreak = 0;
     var btn = document.getElementById('st-local');
     if (btn) btn.className += ' playing';
     document.getElementById('musicStatus').textContent = 'Scanning SD card music...';
     var xhr = new XMLHttpRequest();
     xhr.open('GET', '/api/local-music', true);
+    xhr.timeout = 10000;
     xhr.onreadystatechange = function() {
-      if (xhr.readyState !== 4) return;
+      if (xhr.readyState !== 4 || currentStation !== 'local') return;
       try {
         var data = JSON.parse(xhr.responseText);
         localTracks = shuffle(data.tracks || []);
@@ -5024,24 +5071,65 @@
     return l.indexOf('.mp4') !== -1 || l.indexOf('.mov') !== -1 || l.indexOf('.webm') !== -1 || l.indexOf('.m4v') !== -1;
   }
 
+  var BLANK_GIF = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
   var slidesSinceRecycle = 0;
   var videosSinceRecycle = 0;
-  var RECYCLE_SLIDE_LIMIT = 80;
-  var RECYCLE_VIDEO_LIMIT = 8;
+  var RECYCLE_SLIDE_LIMIT = 150;
+  var RECYCLE_VIDEO_LIMIT = 16;
   var recycleInProgress = false;
   var recycleFallbackTimer = null;
+  var recycleHealthXhr = null;
   var lastSlideRenderedAt = 0;
   var loadPhotosRetryTimer = null;
+  var loadPhotosInFlight = false;
+  var loadPhotosBackoffMs = 2500;
+  var frameVideoActive = false;
+  var consecutiveMediaErrors = 0;
   window.__khSoftReloadRequested = false;
 
-  // Global defensive guard so an unexpected JS error can never freeze the slideshow
-  window.onerror = function() {
+  // Report JS errors directly to native FlightRecorder + keep slideshow alive
+  window.onerror = function(msg, src, line, col) {
+    try {
+      if (window.AndroidHub && window.AndroidHub.logDiag) {
+        window.AndroidHub.logDiag('JS', 'WINDOW_ERROR', String(msg) + ' @L' + line + ':' + col);
+      }
+    } catch (e) {}
     if (inFrame && !recycleInProgress && photos.length > 0) {
       setTimeout(function() {
         if (inFrame && !recycleInProgress) showNextPhoto();
       }, 2000);
     }
     return false;
+  };
+  if (window.addEventListener) {
+    window.addEventListener('unhandledrejection', function(ev) {
+      try {
+        if (window.AndroidHub && window.AndroidHub.logDiag) {
+          var reason = ev && ev.reason ? (ev.reason.message || String(ev.reason)) : 'unknown';
+          window.AndroidHub.logDiag('JS', 'UNHANDLED_REJECTION', reason);
+        }
+      } catch (e) {}
+    });
+  }
+
+  // Emergency low-memory trim called by native onTrimMemory/onLowMemory:
+  // Sheds RAM in-place WITHOUT triggering a peak-RAM page reload!
+  window.__khEmergencyTrim = function() {
+    try {
+      if (slideHistory.length > 3) {
+        slideHistory = slideHistory.slice(-3);
+        historyPos = slideHistory.length - 1;
+      }
+      if (inFrame && frameVideoActive) {
+        releaseFrameVideo();
+        if (!recycleInProgress && photos.length) {
+          setTimeout(function() { if (inFrame && !recycleInProgress) showNextPhoto(); }, 300);
+        }
+      }
+      if (typeof sleepNoiseBuffers !== 'undefined' && !sleepSoundKey) {
+        sleepNoiseBuffers = {};
+      }
+    } catch (e) {}
   };
 
   function saveFrameResumeState(resetPass) {
@@ -5066,6 +5154,7 @@
 
   function resumeInPlaceAfterFailedReload(resetPass) {
     if (recycleFallbackTimer) { clearTimeout(recycleFallbackTimer); recycleFallbackTimer = null; }
+    if (recycleHealthXhr) { try { recycleHealthXhr.abort(); } catch (e) {} recycleHealthXhr = null; }
     recycleInProgress = false;
     window.__khSoftReloadRequested = false;
     slidesSinceRecycle = 0;
@@ -5091,24 +5180,32 @@
     if (!hasNative) return false;
     recycleInProgress = true;
     window.__khSoftReloadRequested = false;
+    ++photoGen;
     saveFrameResumeState(resetPass);
-    // Keep the current photo visible on screen (NEVER blank to black!) while pre-flighting & reloading
+    // Keep current photo visible on screen (NEVER blank to black!) while pre-flighting & reloading
     clearSlideWatchdogs();
-    if (photoTimer) { clearInterval(photoTimer); photoTimer = null; }
+    if (photoTimer) { clearTimeout(photoTimer); photoTimer = null; }
 
-    // Hard 4-second safety fallback: if reload fails or stalls for any reason, resume slideshow in-place
-    if (recycleFallbackTimer) clearTimeout(recycleFallbackTimer);
-    recycleFallbackTimer = setTimeout(function() {
+    var settled = false;
+    var failSafe = function() {
+      if (settled) return;
+      settled = true;
       resumeInPlaceAfterFailedReload(resetPass);
-    }, 4000);
+    };
 
-    // Pre-flight local server health check so we NEVER navigate into a dead server
+    if (recycleFallbackTimer) clearTimeout(recycleFallbackTimer);
+    recycleFallbackTimer = setTimeout(failSafe, 4000);
+
     var hx = new XMLHttpRequest();
+    recycleHealthXhr = hx;
     hx.open('GET', '/api/health?t=' + Date.now(), true);
     hx.timeout = 2000;
     hx.onreadystatechange = function() {
-      if (hx.readyState !== 4) return;
+      if (hx.readyState !== 4 || settled) return;
+      if (recycleHealthXhr === hx) recycleHealthXhr = null;
+      if (!inFrame) { settled = true; recycleInProgress = false; return; }
       if (hx.status === 200) {
+        settled = true;
         releaseFrameVideo();
         try {
           if (window.AndroidHub && window.AndroidHub.softReload) {
@@ -5120,34 +5217,45 @@
           resumeInPlaceAfterFailedReload(resetPass);
         }
       } else {
-        resumeInPlaceAfterFailedReload(resetPass);
+        failSafe();
       }
     };
-    hx.onerror = function() { resumeInPlaceAfterFailedReload(resetPass); };
-    hx.ontimeout = function() { resumeInPlaceAfterFailedReload(resetPass); };
+    hx.onerror = failSafe;
+    hx.ontimeout = failSafe;
     try {
       hx.send();
     } catch (e) {
-      resumeInPlaceAfterFailedReload(resetPass);
+      failSafe();
     }
     return true;
   }
 
   function loadPhotos(cb, silentMerge) {
+    if (loadPhotosInFlight && silentMerge) return;
+    loadPhotosInFlight = true;
     var xhr = new XMLHttpRequest();
     xhr.open('GET', '/api/photos?t=' + Date.now(), true);
     xhr.timeout = 15000;
+    var finished = false;
     var scheduleRetry = function() {
+      if (finished) return;
+      finished = true;
+      loadPhotosInFlight = false;
       if (silentMerge || photos.length > 0) return;
       if (loadPhotosRetryTimer) clearTimeout(loadPhotosRetryTimer);
+      var wait = loadPhotosBackoffMs;
+      loadPhotosBackoffMs = Math.min(30000, Math.round(loadPhotosBackoffMs * 1.6));
       loadPhotosRetryTimer = setTimeout(function() {
         loadPhotosRetryTimer = null;
         loadPhotos(cb, false);
-      }, 2500);
+      }, wait);
     };
     xhr.onreadystatechange = function() {
-      if (xhr.readyState !== 4) return;
+      if (xhr.readyState !== 4 || finished) return;
       if (xhr.status === 200) {
+        finished = true;
+        loadPhotosInFlight = false;
+        loadPhotosBackoffMs = 2500;
         try {
           var parsed = JSON.parse(xhr.responseText);
           var rawList = parsed.photos || [];
@@ -5168,27 +5276,32 @@
           }
 
           if (silentMerge && photos.length > 0) {
-            // Never wipe active slideshow if a transient scan returns empty
             if (filtered.length === 0) {
               if (cb) cb();
               return;
             }
-            // Merge additions/removals without disrupting active slideshow progress or history!
+            // Prune stale entries from photoDims
+            for (var pk in photoDims) {
+              if (photoDims.hasOwnProperty(pk) && !freshSet[pk]) delete photoDims[pk];
+            }
             var existingSet = {};
             var kept = [];
+            var removedBeforeIdx = 0;
             for (var k = 0; k < photos.length; k++) {
               if (freshSet[photos[k]]) {
                 kept.push(photos[k]);
                 existingSet[photos[k]] = true;
+              } else if (k < photoIdx) {
+                removedBeforeIdx++;
               }
             }
+            photoIdx = Math.max(0, photoIdx - removedBeforeIdx);
             var added = [];
             for (var a = 0; a < filtered.length; a++) {
               if (!existingSet[filtered[a]]) added.push(filtered[a]);
             }
             if (added.length > 0 || kept.length !== photos.length) {
               var insertAt = Math.min(photoIdx, kept.length);
-              // Place newly uploaded photos right up next in queue
               var merged = kept.slice(0, insertAt).concat(added, kept.slice(insertAt));
               photos = merged;
               if (photoIdx > photos.length) photoIdx = 0;
@@ -5199,6 +5312,7 @@
           }
 
           if (filtered.length === 0) {
+            finished = false;
             scheduleRetry();
             return;
           }
@@ -5207,17 +5321,19 @@
           photoIdx = 0;
           slideHistory = [];
           historyPos = -1;
-          // Pick first STILL IMAGE (never video) for preview cover box!
-          var cover = null;
-          for (var i = 0; i < photos.length; i++) {
-            if (!isVideoUrl(photos[i])) { cover = photos[i]; break; }
-          }
-          if (cover) {
-            document.getElementById('photoPreviewBox').style.backgroundImage = 'url("' + cover + '")';
+          if (!inFrame) {
+            var cover = null;
+            for (var i = 0; i < photos.length; i++) {
+              if (!isVideoUrl(photos[i])) { cover = photos[i]; break; }
+            }
+            if (cover) {
+              document.getElementById('photoPreviewBox').style.backgroundImage = 'url("' + cover + '")';
+            }
           }
           document.getElementById('photoCountLabel').textContent = photos.length + ' items • Tap to launch';
           if (cb) cb();
         } catch (e) {
+          finished = false;
           scheduleRetry();
         }
       } else {
@@ -5290,22 +5406,27 @@
     if (!el) return;
     el.onload = null;
     el.onerror = null;
+    // Assign 1x1 GIF first to immediately drop Skia decoded bitmap without triggering an index.html fetch
+    el.src = BLANK_GIF;
     el.removeAttribute('src');
   }
 
   function releaseFrameVideo() {
     if (videoFallbackTimer) { clearTimeout(videoFallbackTimer); videoFallbackTimer = null; }
-    var vid = document.getElementById('frameVid');
     var cardVid = document.getElementById('frameCardVid');
     if (cardVid) cardVid.className = 'photo-card';
+    // Only tear down & replace <video> when a video was actually active (avoids 360x/hr churn on still photos!)
+    if (!frameVideoActive) return;
+    frameVideoActive = false;
+    var vid = document.getElementById('frameVid');
     if (!vid) return;
     vid.onloadedmetadata = null;
+    vid.onplaying = null;
     vid.onended = null;
     vid.onerror = null;
     try { vid.pause(); } catch (e) {}
     vid.removeAttribute('src');
     try { vid.load(); } catch (e) {}
-    // Replace the <video> node completely so Android WebView destroys the old MediaCodec decoder surface
     if (vid.parentNode) {
       var fresh = document.createElement('video');
       fresh.id = 'frameVid';
@@ -5321,12 +5442,15 @@
     if (photoDims[url]) { cb(photoDims[url]); return; }
     var done = false;
     var im = new Image();
+    var cleanupImg = function() {
+      im.onload = null;
+      im.onerror = null;
+      im.src = BLANK_GIF;
+    };
     var t = setTimeout(function() {
       if (done) return;
       done = true;
-      im.onload = null;
-      im.onerror = null;
-      im.src = '';
+      cleanupImg();
       cb(null);
     }, 6000);
     im.onload = function() {
@@ -5336,34 +5460,31 @@
       var w = im.naturalWidth || 1280;
       var h = im.naturalHeight || 800;
       photoDims[url] = { w: w, h: h, portrait: h > w * 1.05 };
-      im.onload = null;
-      im.onerror = null;
-      im.src = '';
+      cleanupImg();
       cb(photoDims[url]);
     };
     im.onerror = function() {
       if (done) return;
       done = true;
       clearTimeout(t);
-      im.onload = null;
-      im.onerror = null;
-      im.src = '';
+      cleanupImg();
       cb(null);
     };
     im.src = url;
   }
 
-  function findPortraitPartner(startIdx, excludeUrl, triesLeft, cb) {
+  function findPortraitPartner(startIdx, excludeUrl, triesLeft, myGen, cb) {
+    if (!inFrame || myGen !== photoGen || recycleInProgress) return;
     if (!photos.length || triesLeft <= 0 || startIdx >= photos.length) { cb(null); return; }
     var idx = startIdx;
     var candidate = photos[idx];
     if (candidate === excludeUrl || isVideoUrl(candidate)) {
-      findPortraitPartner(startIdx + 1, excludeUrl, triesLeft - 1, cb);
+      findPortraitPartner(startIdx + 1, excludeUrl, triesLeft - 1, myGen, cb);
       return;
     }
     probePhoto(candidate, function(info) {
+      if (!inFrame || myGen !== photoGen || recycleInProgress) return;
       if (info && info.portrait) {
-        // Swap candidate into photoIdx so it's consumed in sequence without repeating within this cycle
         var swapPos = photoIdx;
         if (swapPos < photos.length && idx !== swapPos) {
           var tmp = photos[swapPos];
@@ -5373,7 +5494,7 @@
         photoIdx++;
         cb({ url: candidate, info: info });
       } else {
-        findPortraitPartner(startIdx + 1, excludeUrl, triesLeft - 1, cb);
+        findPortraitPartner(startIdx + 1, excludeUrl, triesLeft - 1, myGen, cb);
       }
     });
   }
@@ -5385,7 +5506,19 @@
     el.style.height = Math.max(80, Math.round(nh * scale)) + 'px';
   }
 
+  function scheduleMediaErrorAdvance(myGen) {
+    consecutiveMediaErrors++;
+    var backoff = consecutiveMediaErrors <= 2 ? 500 : (consecutiveMediaErrors <= 5 ? 2000 : (consecutiveMediaErrors <= 10 ? 5000 : 15000));
+    setTimeout(function() {
+      if (inFrame && myGen === photoGen && !recycleInProgress && photos.length > 0) {
+        showNextPhoto();
+      }
+    }, backoff);
+  }
+
   function renderSlide(slide, myGen) {
+    if (!inFrame || myGen !== photoGen || recycleInProgress) return;
+    lastSlideRenderedAt = Date.now();
     var stage = document.getElementById('frameStage');
     var c1 = document.getElementById('frameCard1');
     var c2 = document.getElementById('frameCard2');
@@ -5398,14 +5531,12 @@
     stage.className = 'frame-stage';
     var vw = window.innerWidth || 1280;
     var vh = window.innerHeight || 800;
-    // Stage padding: 20 top + 24 bottom = 44, 26 left + 26 right = 52; card chrome: 42px each side
     var availW = vw - 56;
     var availH = vh - 48;
     var chrome = 44;
 
     if (slide.type === 'video') {
-      // Pause regular photo interval while video plays; advance cleanly on ended/error/timeout
-      if (photoTimer) { clearInterval(photoTimer); photoTimer = null; }
+      if (photoTimer) { clearTimeout(photoTimer); photoTimer = null; }
       c1.className = 'photo-card';
       c2.className = 'photo-card';
       clearImageElement(img1);
@@ -5415,44 +5546,61 @@
       vid = document.getElementById('frameVid');
       cVid.className = 'photo-card active';
       sizeElementToBox(vid, 1280, 720, availW - chrome, availH - chrome);
+      frameVideoActive = true;
       videosSinceRecycle++;
       var videoDone = false;
-      var finishVideo = function() {
+      var finishVideo = function(isErr) {
         if (videoDone || !inFrame || myGen !== photoGen || recycleInProgress) return;
         videoDone = true;
         releaseFrameVideo();
-        showNextPhoto();
+        if (isErr) {
+          scheduleMediaErrorAdvance(myGen);
+        } else {
+          consecutiveMediaErrors = 0;
+          showNextPhoto();
+        }
       };
       vid.onloadedmetadata = function() {
         if (myGen !== photoGen) return;
         sizeElementToBox(vid, vid.videoWidth || 1280, vid.videoHeight || 720, availW - chrome, availH - chrome);
       };
-      vid.onended = finishVideo;
-      vid.onerror = finishVideo;
+      vid.onplaying = function() {
+        if (myGen !== photoGen) return;
+        consecutiveMediaErrors = 0;
+        lastSlideRenderedAt = Date.now();
+      };
+      vid.onended = function() { finishVideo(false); };
+      vid.onerror = function() { finishVideo(true); };
       vid.src = slide.urls[0];
       try { vid.load(); } catch (e) {}
       try {
         var vp = vid.play();
-        if (vp && vp.catch) vp.catch(finishVideo);
+        if (vp && vp.catch) vp.catch(function() { finishVideo(true); });
       } catch (e) {
-        finishVideo();
+        finishVideo(true);
         return;
       }
-      // Cap video slide duration at 18s so long/stalled clips never hang the frame
-      videoFallbackTimer = setTimeout(finishVideo, 18000);
+      videoFallbackTimer = setTimeout(function() { finishVideo(false); }, 18000);
       armSlideWatchdog(22000);
-      setTimeout(function() { if (myGen === photoGen) stage.className = 'frame-stage visible'; }, 40);
+      setTimeout(function() { if (inFrame && myGen === photoGen) stage.className = 'frame-stage visible'; }, 40);
       return;
     }
 
     releaseFrameVideo();
     clearImageElement(blurBg);
 
+    img1.onload = function() {
+      if (!inFrame || myGen !== photoGen) return;
+      consecutiveMediaErrors = 0;
+      lastSlideRenderedAt = Date.now();
+      slidesSinceRecycle++;
+      if (slidesSinceRecycle % 20 === 0 && window.AndroidHub && window.AndroidHub.flushMemory) {
+        try { window.AndroidHub.flushMemory(); } catch (e) {}
+      }
+    };
     img1.onerror = function() {
       if (inFrame && myGen === photoGen && !recycleInProgress && photos.length > 1) {
-        setTimeout(function() {
-          if (inFrame && myGen === photoGen && !recycleInProgress) showNextPhoto(1);
-        }, 300);
+        scheduleMediaErrorAdvance(myGen);
       }
     };
 
@@ -5482,14 +5630,9 @@
       c1.className = 'photo-card active';
       c2.className = 'photo-card';
     }
-    lastSlideRenderedAt = Date.now();
-    slidesSinceRecycle++;
-    if (slidesSinceRecycle % 20 === 0 && window.AndroidHub && window.AndroidHub.flushMemory) {
-      try { window.AndroidHub.flushMemory(); } catch (e) {}
-    }
     if (inFrame && !recycleInProgress) restartPhotoTimer();
     armSlideWatchdog(22000);
-    setTimeout(function() { if (myGen === photoGen) stage.className = 'frame-stage visible'; }, 40);
+    setTimeout(function() { if (inFrame && myGen === photoGen) stage.className = 'frame-stage visible'; }, 40);
   }
 
   // Anti-black-screen watchdog: every 20s verify an active photo/video is actually visible while inFrame
@@ -5514,14 +5657,13 @@
   }, 20000);
 
   function showNextPhoto(errorStreak) {
-    if (!photos.length || recycleInProgress) return;
+    if (!inFrame || !photos.length || recycleInProgress) return;
+    if (photoTimer) { clearTimeout(photoTimer); photoTimer = null; }
     var streak = errorStreak || 0;
     if (streak >= Math.min(10, photos.length)) {
-      // Avoid tight recursion if multiple items fail to load; wait for next timer tick
       armSlideWatchdog(12000);
       return;
     }
-    // If stepping forward inside already-viewed history
     if (historyPos < slideHistory.length - 1) {
       historyPos++;
       var myGenH = ++photoGen;
@@ -5529,14 +5671,12 @@
       return;
     }
 
-    // Reached the end of the current pass through all photos!
     if (photoIdx >= photos.length) {
       if (!repeatPhotos) {
         exitFrame();
         return;
       }
-      // Only trigger a seamless soft page reload when meaningful memory has accumulated; short albums loop in-place
-      if ((slidesSinceRecycle >= 40 || videosSinceRecycle >= 4 || window.__khSoftReloadRequested) && triggerSoftPageReload(true)) {
+      if ((slidesSinceRecycle >= 80 || videosSinceRecycle >= 8) && triggerSoftPageReload(true)) {
         return;
       }
       var lastShown = (slideHistory.length > 0 && slideHistory[slideHistory.length - 1].urls)
@@ -5548,8 +5688,7 @@
         photos[photos.length - 1] = sw;
       }
       photoIdx = 0;
-    } else if (repeatPhotos && (slidesSinceRecycle >= RECYCLE_SLIDE_LIMIT || videosSinceRecycle >= RECYCLE_VIDEO_LIMIT || window.__khSoftReloadRequested)) {
-      // Proactive seamless soft page reload inside existing WebView prevents native memory buildup
+    } else if (repeatPhotos && (slidesSinceRecycle >= RECYCLE_SLIDE_LIMIT || videosSinceRecycle >= RECYCLE_VIDEO_LIMIT)) {
       if (triggerSoftPageReload(false)) return;
     }
 
@@ -5562,13 +5701,12 @@
       slideHistory.push(vSlide);
       if (slideHistory.length > 15) slideHistory.shift();
       historyPos = slideHistory.length - 1;
-      lastSlideRenderedAt = Date.now();
       renderSlide(vSlide, myGen);
       return;
     }
 
     probePhoto(url1, function(info1) {
-      if (myGen !== photoGen || recycleInProgress) return;
+      if (!inFrame || myGen !== photoGen || recycleInProgress) return;
       if (!info1) {
         if (inFrame && photos.length > 1) showNextPhoto(streak + 1);
         return;
@@ -5576,8 +5714,8 @@
       var remaining = photos.length - photoIdx;
       var maxScan = photoDims[photos[photoIdx]] ? 8 : 3;
       if (info1.portrait && remaining > 0) {
-        findPortraitPartner(photoIdx, url1, Math.min(maxScan, remaining), function(partner) {
-          if (myGen !== photoGen || recycleInProgress) return;
+        findPortraitPartner(photoIdx, url1, Math.min(maxScan, remaining), myGen, function(partner) {
+          if (!inFrame || myGen !== photoGen || recycleInProgress) return;
           var slide = partner
             ? { type: 'pair', urls: [url1, partner.url], dims: [info1, partner.info] }
             : { type: 'single', urls: [url1], dims: [info1] };
@@ -5597,15 +5735,16 @@
   }
 
   function restartPhotoTimer() {
-    if (photoTimer) clearInterval(photoTimer);
-    photoTimer = setInterval(function() {
-      if (!inFrame) return;
+    if (photoTimer) clearTimeout(photoTimer);
+    photoTimer = setTimeout(function() {
+      photoTimer = null;
+      if (!inFrame || recycleInProgress) return;
       if (photos.length > 1 || (photos.length === 1 && !repeatPhotos)) showNextPhoto();
     }, 10000);
   }
 
   function stepPhoto(delta) {
-    if (!photos.length) return;
+    if (!photos.length || recycleInProgress) return;
     if (delta < 0 && historyPos > 0) {
       historyPos--;
       var myGen = ++photoGen;
@@ -5628,7 +5767,18 @@
   }
 
   function enterFrame() {
+    // Close any open modals and unload picker iframe so no hidden modal/iframe sits in RAM underneath
+    var modalIds = ['pickerModal', 'watchFaceModal', 'themeModal', 'alarmModal', 'sleepModal', 'newsModal'];
+    for (var m = 0; m < modalIds.length; m++) {
+      var el = document.getElementById(modalIds[m]);
+      if (el) el.className = 'hub-modal';
+    }
+    var pFrame = document.getElementById('pickerIframe');
+    if (pFrame && pFrame.src !== 'about:blank') pFrame.src = 'about:blank';
+
     inFrame = true;
+    recycleInProgress = false;
+    consecutiveMediaErrors = 0;
     try { localStorage.setItem('kh_in_frame_v1', '1'); } catch (e) {}
     updateRepeatButton();
     if (document.body.className.indexOf('in-frame') === -1) {
@@ -5636,6 +5786,7 @@
     }
     if (typeof stopSkeletonAnim === 'function') stopSkeletonAnim();
     document.getElementById('frameOverlay').className = 'frame-overlay show';
+    updateClock();
     if (photos.length) {
       if (photoIdx >= photos.length) {
         photos = shuffle(photos);
@@ -5649,6 +5800,10 @@
 
   function exitFrame() {
     inFrame = false;
+    ++photoGen;
+    if (recycleFallbackTimer) { clearTimeout(recycleFallbackTimer); recycleFallbackTimer = null; }
+    if (recycleHealthXhr) { try { recycleHealthXhr.abort(); } catch (e) {} recycleHealthXhr = null; }
+    recycleInProgress = false;
     try {
       localStorage.removeItem('kh_in_frame_v1');
       localStorage.removeItem('kh_resume_frame_v1');
@@ -5660,11 +5815,12 @@
     clearImageElement(document.getElementById('frameImg2'));
     clearImageElement(document.getElementById('frameBgBlur'));
     document.body.className = document.body.className.replace(/\bin-frame\b/g, '').replace(/\s+/g, ' ').trim();
+    document.getElementById('frameOverlay').className = 'frame-overlay';
+    if (photoTimer) { clearTimeout(photoTimer); photoTimer = null; }
+    updateClock();
     if (typeof watchFaceKey !== 'undefined' && watchFaceKey === 'skeleton' && typeof startSkeletonAnim === 'function') {
       startSkeletonAnim();
     }
-    document.getElementById('frameOverlay').className = 'frame-overlay';
-    if (photoTimer) { clearInterval(photoTimer); photoTimer = null; }
   }
 
   // ==================== FULL-FEATURED ALARM CLOCK & NIGHT SLEEPING AID ====================
@@ -6119,7 +6275,10 @@
     if (sleepSoundKey) stopSleepSound(true);
     var radio = document.getElementById('radioPlayer');
     if (radio && currentStation) {
-      try { radio.pause(); } catch (e) {}
+      try {
+        radio.onended = null; radio.onerror = null; radio.onplaying = null;
+        radio.pause(); radio.removeAttribute('src'); radio.load();
+      } catch (e) {}
       currentStation = null;
       resetMusicButtons();
     }
@@ -6557,6 +6716,10 @@
   function enterNightMode() {
     closeSleepModal();
     inNightMode = true;
+    if (document.body.className.indexOf('in-night') === -1) {
+      document.body.className = (document.body.className ? document.body.className + ' ' : '') + 'in-night';
+    }
+    if (typeof stopSkeletonAnim === 'function') stopSkeletonAnim();
     document.getElementById('nightOverlay').className = 'night-overlay open';
     updateSleepButtonBadge();
     updateNightClockDisplay();
@@ -6564,7 +6727,12 @@
   function exitNightMode() {
     inNightMode = false;
     resetIdle();
+    document.body.className = document.body.className.replace(/\bin-night\b/g, '').replace(/\s+/g, ' ').trim();
     document.getElementById('nightOverlay').className = 'night-overlay';
+    updateClock();
+    if (typeof watchFaceKey !== 'undefined' && watchFaceKey === 'skeleton' && typeof startSkeletonAnim === 'function') {
+      startSkeletonAnim();
+    }
   }
   function setNightDim(op) {
     var w = document.getElementById('nightClockWrap');
@@ -6622,7 +6790,7 @@
     // 3. Scheduled alarms check (fires once per matching minute)
     var d = new Date();
     var minuteKey = d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate() + '-' + d.getHours() + ':' + d.getMinutes();
-    if (minuteKey !== lastAlarmMinuteKey && d.getSeconds() <= 2) {
+    if (minuteKey !== lastAlarmMinuteKey && d.getSeconds() <= 30) {
       var dow = d.getDay();
       for (var i = 0; i < alarms.length; i++) {
         var a = alarms[i];
@@ -7216,9 +7384,10 @@
   var skelStartMs = Date.now();
   function startSkeletonAnim() {
     stopSkeletonAnim();
+    if (inFrame || (typeof inNightMode !== 'undefined' && inNightMode)) return;
     skelStartMs = Date.now();
     skelAnimTimer = setInterval(function() {
-      if (watchFaceKey !== 'skeleton' || dialMode !== 'clock') { stopSkeletonAnim(); return; }
+      if (inFrame || (typeof inNightMode !== 'undefined' && inNightMode) || watchFaceKey !== 'skeleton' || dialMode !== 'clock') { stopSkeletonAnim(); return; }
       var tSec = (Date.now() - skelStartMs) / 1000;
       var wCenter = 18; // deg/sec clockwise
       var degCenter = (tSec * wCenter) % 360;
@@ -7659,7 +7828,7 @@
       customG.style.display = 'inline';
       var bzl2 = document.getElementById('tacticalBezel');
       if (bzl2) bzl2.style.display = 'none';
-      if (watchFaceKey === 'skeleton' && !skelAnimTimer) startSkeletonAnim();
+      if (watchFaceKey === 'skeleton' && !skelAnimTimer && !inFrame && !(typeof inNightMode !== 'undefined' && inNightMode)) startSkeletonAnim();
     }
 
     var hh = document.getElementById('wfHourHand');

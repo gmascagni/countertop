@@ -195,7 +195,10 @@
 
   <div class="sec-head">
     <h2>On Countertop (<span id="photoCount">0</span>)</h2>
-    <button class="mini-btn" onclick="loadGallery()">&#8635; Refresh</button>
+    <div style="display:flex;gap:8px;">
+      <a class="mini-btn" href="/diagnostics" style="text-decoration:none;color:#fde68a;border-color:rgba(212,175,55,0.45);">&#128202; Diagnostics</a>
+      <button class="mini-btn" onclick="loadGallery()">&#8635; Refresh</button>
+    </div>
   </div>
   <div class="grid" id="galleryGrid"></div>
 </div>
