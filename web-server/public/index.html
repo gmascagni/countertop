@@ -4207,9 +4207,13 @@
         if (window.AndroidHub.heartbeatState) {
           var curUrl = (typeof slideHistory !== 'undefined' && slideHistory.length && historyPos >= 0 && slideHistory[historyPos] && slideHistory[historyPos].urls)
             ? slideHistory[historyPos].urls[0] : '';
+          var isBusy = !!(swRunning || hasActiveTimer() || (typeof ringingAlarm !== 'undefined' && ringingAlarm)
+            || (typeof currentStation !== 'undefined' && currentStation)
+            || (typeof sleepSoundKey !== 'undefined' && sleepSoundKey));
           window.AndroidHub.heartbeatState(JSON.stringify({
             inFrame: !!inFrame,
             inNight: typeof inNightMode !== 'undefined' ? !!inNightMode : false,
+            busy: isBusy,
             idx: photoIdx,
             total: photos.length,
             slides: typeof slidesSinceRecycle !== 'undefined' ? slidesSinceRecycle : 0,
@@ -5355,6 +5359,15 @@
   var slideWatchdog = null;
   var videoFallbackTimer = null;
 
+  // If resuming directly into fullscreen slideshow after a clean process refresh, hide .hub before first paint!
+  try {
+    if (localStorage.getItem('kh_in_frame_v1') === '1' && document.body.className.indexOf('in-frame') === -1) {
+      document.body.className = (document.body.className ? document.body.className + ' ' : '') + 'in-frame';
+      var _fo = document.getElementById('frameOverlay');
+      if (_fo) _fo.className = 'frame-overlay show';
+    }
+  } catch (e) {}
+
   loadPhotos(function() {
     // Seamlessly resume fullscreen slideshow after a memory recycle or renderer recovery
     var shouldResume = false;
@@ -5639,7 +5652,16 @@
   setInterval(function() {
     if (!inFrame || recycleInProgress) return;
     if (!photos.length) {
-      loadPhotos(function() { if (inFrame && photos.length) showNextPhoto(); });
+      // If resuming directly into fullscreen slideshow after a clean process refresh, hide .hub before first paint!
+  try {
+    if (localStorage.getItem('kh_in_frame_v1') === '1' && document.body.className.indexOf('in-frame') === -1) {
+      document.body.className = (document.body.className ? document.body.className + ' ' : '') + 'in-frame';
+      var _fo = document.getElementById('frameOverlay');
+      if (_fo) _fo.className = 'frame-overlay show';
+    }
+  } catch (e) {}
+
+  loadPhotos(function() { if (inFrame && photos.length) showNextPhoto(); });
       return;
     }
     var stage = document.getElementById('frameStage');
@@ -5676,9 +5698,6 @@
         exitFrame();
         return;
       }
-      if ((slidesSinceRecycle >= 80 || videosSinceRecycle >= 8) && triggerSoftPageReload(true)) {
-        return;
-      }
       var lastShown = (slideHistory.length > 0 && slideHistory[slideHistory.length - 1].urls)
         ? slideHistory[slideHistory.length - 1].urls[0] : null;
       photos = shuffle(photos);
@@ -5688,8 +5707,6 @@
         photos[photos.length - 1] = sw;
       }
       photoIdx = 0;
-    } else if (repeatPhotos && (slidesSinceRecycle >= RECYCLE_SLIDE_LIMIT || videosSinceRecycle >= RECYCLE_VIDEO_LIMIT)) {
-      if (triggerSoftPageReload(false)) return;
     }
 
     var url1 = photos[photoIdx];
@@ -7937,7 +7954,16 @@
     loadPhotos();
   }
   function rescanPhotosNow() {
-    loadPhotos(function() {
+    // If resuming directly into fullscreen slideshow after a clean process refresh, hide .hub before first paint!
+  try {
+    if (localStorage.getItem('kh_in_frame_v1') === '1' && document.body.className.indexOf('in-frame') === -1) {
+      document.body.className = (document.body.className ? document.body.className + ' ' : '') + 'in-frame';
+      var _fo = document.getElementById('frameOverlay');
+      if (_fo) _fo.className = 'frame-overlay show';
+    }
+  } catch (e) {}
+
+  loadPhotos(function() {
       var cnt = document.getElementById('pickerOfflineCount');
       var cntTop = document.getElementById('pickerWifiCount');
       if (cnt) cnt.textContent = '' + photos.length;

@@ -42,6 +42,10 @@ import java.util.concurrent.atomic.AtomicLong;
 public class MainActivity extends Activity {
     private static final long WATCHDOG_INTERVAL_MS = 30_000L;
     private static final long HEARTBEAT_STALL_MS = 90_000L;
+    private static final long MIN_UPTIME_FOR_REFRESH_SEC = 420L;      // Never refresh within first 7 min (anti-loop)
+    private static final long PERIODIC_REFRESH_UPTIME_SEC = 2700L;    // Proactive clean process refresh every 45 min
+    private static final long VM_PEAK_REFRESH_MB_32BIT = 1600L;       // Reclaim well before 2.06GB 32-bit wall!
+    private static final long AVAIL_RAM_REFRESH_MB = 185L;            // Reclaim well before 140MB lowMem LMK cliff!
     private static volatile boolean crashHandlerInstalled = false;
     private static volatile long activityStartElapsedMs = 0L;
 
@@ -62,6 +66,9 @@ public class MainActivity extends Activity {
     private volatile boolean isRecording = false;
     private volatile boolean activityResumed = false;
     private volatile boolean recoveringRenderer = false;
+    private volatile boolean processRefreshStarted = false;
+    private volatile boolean jsMediaBusy = false;
+    private boolean is32BitAbi = false;
     private final AtomicInteger watchdogReloadAttempts = new AtomicInteger(0);
     private final AtomicLong lastJsHeartbeatMs = new AtomicLong(0L);
     private int watchdogTickCount = 0;
@@ -101,8 +108,9 @@ public class MainActivity extends Activity {
                 int activeHttp = server != null ? server.getActiveWorkerCount() : 0;
                 int queuedHttp = server != null ? server.getQueuedTaskCount() : 0;
                 watchdogTickCount++;
-                // Write atomic heartbeat checkpoint every 30s; write full snapshot line to diag_log.txt every 2 minutes
+                org.json.JSONObject snap = null;
                 if (diag != null) {
+                    snap = diag.collectMetrics(activeHttp, queuedHttp);
                     if (watchdogTickCount % 4 == 1) {
                         diag.logPeriodicSnapshot(activeHttp, queuedHttp);
                     } else {
@@ -110,19 +118,39 @@ public class MainActivity extends Activity {
                     }
                 }
 
+                // Proactive Clean Process Refresh: reclaims 100% of 32-bit VmPeak, ION/Mali GPU buffers,
+                // and Chromium 50 Stagefright handles BEFORE the kernel LMK / 2GB virtual-memory wall!
+                if (snap != null && !processRefreshStarted && !isRecording) {
+                    long upSec = snap.optLong("uptimeSec", 0L);
+                    long vmPeak = snap.optLong("vmPeakMb", -1L);
+                    long availMb = snap.optLong("availMb", 9999L);
+                    boolean lowMem = snap.optBoolean("lowMem", false);
+                    boolean emergencyMem = lowMem || (availMb > 0 && availMb <= 165L) || (is32BitAbi && vmPeak >= 1780L);
+                    boolean routineMem = (is32BitAbi && vmPeak >= VM_PEAK_REFRESH_MB_32BIT)
+                        || (availMb > 0 && availMb <= AVAIL_RAM_REFRESH_MB)
+                        || upSec >= PERIODIC_REFRESH_UPTIME_SEC;
+                    if (upSec >= MIN_UPTIME_FOR_REFRESH_SEC && (emergencyMem || (routineMem && !jsMediaBusy))) {
+                        String reason = lowMem ? "lowMem"
+                            : (is32BitAbi && vmPeak >= VM_PEAK_REFRESH_MB_32BIT) ? ("vmPeak=" + vmPeak + "MB")
+                            : (availMb > 0 && availMb <= AVAIL_RAM_REFRESH_MB) ? ("avail=" + availMb + "MB")
+                            : ("uptime=" + upSec + "s");
+                        triggerCleanProcessRefresh(reason);
+                        return;
+                    }
+                }
+
                 long now = SystemClock.elapsedRealtime();
                 long lastHb = lastJsHeartbeatMs.get();
-                if (!recoveringRenderer && lastHb > 0 && (now - lastHb) > HEARTBEAT_STALL_MS) {
+                if (!recoveringRenderer && !processRefreshStarted && lastHb > 0 && (now - lastHb) > HEARTBEAT_STALL_MS) {
                     int attempt = watchdogReloadAttempts.incrementAndGet();
                     lastJsHeartbeatMs.set(now);
                     if (diag != null) {
                         diag.logSync("WEBVIEW", "WATCHDOG_STALL", "no JS heartbeat for " + ((now - lastHb) / 1000L) + "s attempt=" + attempt);
                     }
-                    if (attempt <= 2) {
+                    if (attempt <= 1) {
                         softReloadWebView("wd" + attempt);
                     } else {
-                        watchdogReloadAttempts.set(0);
-                        recreate();
+                        triggerCleanProcessRefresh("watchdog_stall");
                         return;
                     }
                 }
@@ -137,6 +165,8 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         activityStartElapsedMs = SystemClock.elapsedRealtime();
+        String primaryAbi = (Build.SUPPORTED_ABIS != null && Build.SUPPORTED_ABIS.length > 0) ? Build.SUPPORTED_ABIS[0] : "";
+        is32BitAbi = !primaryAbi.contains("64");
         diag = FlightRecorder.get(this);
         diag.log("LIFECYCLE", "ON_CREATE", "savedState=" + (savedInstanceState != null));
         installCrashRecoveryHandler();
@@ -261,6 +291,39 @@ public class MainActivity extends Activity {
         if (diag != null) diag.logSync("HTTP", "SERVER_BIND_FAILED", "could not bind 8080-8083");
     }
 
+    private void triggerCleanProcessRefresh(String reason) {
+        if (processRefreshStarted || isFinishing()) return;
+        processRefreshStarted = true;
+        mainHandler.removeCallbacks(watchdogRunnable);
+        if (diag != null) {
+            int a = server != null ? server.getActiveWorkerCount() : 0;
+            int q = server != null ? server.getQueuedTaskCount() : 0;
+            diag.logSync("LIFECYCLE", "PROCESS_REFRESH", "reason=" + reason + " " + diag.collectMetrics(a, q).toString());
+            diag.writeHeartbeat(true, 0, 0);
+        }
+        // Release local HTTP port cleanly before relaunching fresh process
+        if (server != null) {
+            try { server.stop(); } catch (Throwable ignored) {}
+            server = null;
+        }
+        try {
+            Intent proxy = new Intent(MainActivity.this, RestartProxyActivity.class);
+            proxy.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
+            proxy.putExtra(RestartProxyActivity.EXTRA_OLD_PID, android.os.Process.myPid());
+            proxy.putExtra(RestartProxyActivity.EXTRA_REASON, reason);
+            startActivity(proxy);
+            overridePendingTransition(0, 0);
+            finish();
+            overridePendingTransition(0, 0);
+            mainHandler.postDelayed(() -> android.os.Process.killProcess(android.os.Process.myPid()), 260L);
+        } catch (Throwable t) {
+            processRefreshStarted = false;
+            if (diag != null) diag.logSync("CRASH", "PROCESS_REFRESH_ERR", String.valueOf(t));
+            ensureServerRunning();
+            mainHandler.postDelayed(watchdogRunnable, WATCHDOG_INTERVAL_MS);
+        }
+    }
+
     private void softReloadWebView(String tag) {
         if (isFinishing() || recoveringRenderer) return;
         ensureServerRunning();
@@ -327,6 +390,9 @@ public class MainActivity extends Activity {
             public void heartbeatState(String jsonState) {
                 lastJsHeartbeatMs.set(SystemClock.elapsedRealtime());
                 watchdogReloadAttempts.set(0);
+                if (jsonState != null) {
+                    jsMediaBusy = jsonState.contains("\"busy\":true");
+                }
                 if (diag != null) diag.updateJsState(jsonState);
             }
 
@@ -351,7 +417,7 @@ public class MainActivity extends Activity {
 
             @JavascriptInterface
             public void recycleWebView() {
-                runOnUiThread(() -> softReloadWebView("cyc"));
+                runOnUiThread(() -> triggerCleanProcessRefresh("js_requested"));
             }
 
             @JavascriptInterface
