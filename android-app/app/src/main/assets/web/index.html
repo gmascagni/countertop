@@ -3452,6 +3452,8 @@
   var inFrame = false;
   var headlines = [];
   var currentStation = null;
+  var currentStationName = '';
+  var radioPausedForTts = null;
   var weatherSummary = '';
   var lastWeather = null;
 
@@ -3481,7 +3483,7 @@
     if (b) b.style.display = show ? 'inline-block' : 'none';
   }
 
-  function stopSpeaking() {
+  function stopSpeaking(keepRadioPaused) {
     ttsSessionId++;
     ttsQueue = [];
     ttsBusy = false;
@@ -3497,8 +3499,12 @@
     if (window.speechSynthesis) {
       try { window.speechSynthesis.cancel(); } catch (e) {}
     }
-    var radio = document.getElementById('radioPlayer');
-    if (radio) radio.volume = 1.0;
+    if (!keepRadioPaused && typeof resumeRadioAfterTts === 'function') {
+      resumeRadioAfterTts();
+    } else if (!keepRadioPaused) {
+      var radio = document.getElementById('radioPlayer');
+      if (radio) radio.volume = 1.0;
+    }
   }
 
   function ensureAudioUnlocked() {
@@ -3552,7 +3558,7 @@
 
   function speak(text, interrupt) {
     if (!voiceEnabled || !text) return;
-    if (interrupt !== false) stopSpeaking();
+    if (interrupt !== false) stopSpeaking(true);
     var mySession = ttsSessionId;
     var chunks = chunkText(text, 175);
     for (var i = 0; i < chunks.length; i++) ttsQueue.push({ text: chunks[i], sid: mySession });
@@ -3565,17 +3571,22 @@
       ttsBusy = false;
       activeTtsSource = null;
       setStopBtnVisible(false);
-      var radio = document.getElementById('radioPlayer');
-      if (radio) radio.volume = 1.0;
+      if (typeof resumeRadioAfterTts === 'function') {
+        resumeRadioAfterTts();
+      } else {
+        var radio = document.getElementById('radioPlayer');
+        if (radio) radio.volume = 1.0;
+      }
       return;
     }
     ttsBusy = true;
     setStopBtnVisible(true);
+    if (typeof pauseRadioForTts === 'function') {
+      pauseRadioForTts();
+    }
     var item = ttsQueue.shift();
     var phrase = item.text;
     var mySid = item.sid;
-    var radio = document.getElementById('radioPlayer');
-    if (radio && currentStation) radio.volume = 0.16;
 
     var url = '/api/tts?text=' + encodeURIComponent(phrase);
     var ctx = ensureAudioUnlocked();
@@ -4848,9 +4859,72 @@
     } catch (e) {}
   }
 
+  function pauseRadioForTts() {
+    if (!currentStation || radioPausedForTts) return;
+    radioPausedForTts = { id: currentStation, name: currentStationName || currentStation };
+    if (currentStation === 'local') {
+      var p = document.getElementById('radioPlayer');
+      if (p) {
+        try { p.muted = true; p.pause(); } catch (e) {}
+      }
+    } else {
+      radioSessionId++;
+      teardownRadioElement();
+      abortServerRadioStream();
+    }
+    var st = document.getElementById('musicStatus');
+    if (st) st.textContent = 'Paused for voice (' + radioPausedForTts.name + ')';
+  }
+
+  function resumeRadioAfterTts() {
+    if (!radioPausedForTts) return;
+    var saved = radioPausedForTts;
+    radioPausedForTts = null;
+    if (currentStation !== saved.id) return;
+    if (saved.id === 'local') {
+      var lp = document.getElementById('radioPlayer');
+      if (lp) {
+        try {
+          lp.muted = false;
+          lp.volume = 1.0;
+          var rp = lp.play();
+          if (rp && rp.catch) rp.catch(function() {});
+        } catch (e) {}
+      }
+      var lst = document.getElementById('musicStatus');
+      if (lst) lst.textContent = 'Playing: ' + saved.name;
+      return;
+    }
+    var mySession = ++radioSessionId;
+    var st = document.getElementById('musicStatus');
+    if (st) st.textContent = 'Resuming: ' + saved.name + '...';
+    var player = teardownRadioElement() || document.getElementById('radioPlayer');
+    if (!player) return;
+    player.muted = false;
+    player.volume = 1.0;
+    player.src = '/api/stream?ch=' + encodeURIComponent(saved.id) + '&t=' + Date.now();
+    player.onplaying = function() {
+      if (mySession !== radioSessionId) return;
+      var sEl = document.getElementById('musicStatus');
+      if (sEl) sEl.textContent = 'Playing: ' + saved.name;
+    };
+    player.onerror = function() {
+      if (mySession !== radioSessionId) return;
+      if (currentStation === saved.id) {
+        var sEl = document.getElementById('musicStatus');
+        if (sEl) sEl.textContent = 'Stream error — tap channel to retry';
+      }
+    };
+    player.load();
+    var p = player.play();
+    if (p && p.catch) p.catch(function() {});
+  }
+
   function stopRadioPlayer(statusText, skipServerAbort) {
     radioSessionId++;
     currentStation = null;
+    currentStationName = '';
+    radioPausedForTts = null;
     resetMusicButtons();
     setRadioStopBtnVisible(false);
     teardownRadioElement();
@@ -4911,9 +4985,11 @@
       stopRadioPlayer('Stopped');
       return;
     }
+    if (ttsBusy) stopSpeaking(true);
     stopRadioPlayer('Scanning SD card music...');
     var mySession = radioSessionId;
     currentStation = 'local';
+    currentStationName = 'My Music';
     localTrackErrorStreak = 0;
     var btn = document.getElementById('st-local');
     if (btn) btn.className += ' playing';
@@ -4948,11 +5024,14 @@
       return;
     }
 
+    if (ttsBusy) stopSpeaking(true);
+
     // Tear down any previous stream cleanly before connecting the new station
     // (skip async /api/stream/stop since /api/stream cancels any prior stream synchronously on the server)
     stopRadioPlayer('Connecting: ' + name + '...', true);
     var mySession = radioSessionId;
     currentStation = id;
+    currentStationName = name || id;
     var btn = document.getElementById('st-' + id);
     if (btn) btn.className += ' playing';
     setRadioStopBtnVisible(true);

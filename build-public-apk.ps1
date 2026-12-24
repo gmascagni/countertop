@@ -8,7 +8,7 @@ $photosDir = Join-Path $assetsDir "photos"
 $webAssets = Join-Path $assetsDir "web\assets"
 $configPath = Join-Path $assetsDir "config.json"
 $outDir = Join-Path $root "docs\downloads"
-$outApk = Join-Path $outDir "CountertopPictureShow_v1.9.apk"
+$outApk = Join-Path $outDir "CountertopPictureShow_v1.10.apk"
 
 # Locate JDK 17
 $jdkCandidates = @(

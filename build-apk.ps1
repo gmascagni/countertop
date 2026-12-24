@@ -40,7 +40,7 @@ try {
 }
 
 $apkOut = Join-Path $androidDir "app\build\outputs\apk\debug\app-debug.apk"
-$apkPublished = Join-Path $webPublic "CountertopPictureShow_v1.9.apk"
+$apkPublished = Join-Path $webPublic "CountertopPictureShow_v1.10.apk"
 Copy-Item -Force $apkOut $apkPublished
 
 $sizeMb = [math]::Round((Get-Item $apkPublished).Length / 1MB, 1)
