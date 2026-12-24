@@ -9,12 +9,12 @@
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    background: radial-gradient(circle at 20% 10%, #1e293b 0%, #0f172a 55%, #060911 100%);
+    background: radial-gradient(circle at 20% 10%, #13281d 0%, #09140e 55%, #050a07 100%);
     color: #f1f5f9;
     min-height: 100vh;
-    padding: 18px 14px 40px;
+    padding: 18px 14px 44px;
   }
-  .wrap { max-width: 700px; margin: 0 auto; }
+  .wrap { max-width: 820px; margin: 0 auto; }
   .head {
     text-align: center;
     margin-bottom: 18px;
@@ -172,6 +172,155 @@
     font-weight: 800;
     cursor: pointer;
   }
+  /* Unified Page Tabs (Photos & Videos | Flight Recorder Diagnostics) */
+  .page-tabs {
+    display: flex;
+    gap: 8px;
+    background: rgba(8, 17, 12, 0.85);
+    border: 1px solid rgba(212, 175, 55, 0.3);
+    border-radius: 14px;
+    padding: 5px;
+    margin-bottom: 18px;
+  }
+  .page-tab {
+    flex: 1;
+    background: transparent;
+    color: #cbd5e1;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    padding: 11px 14px;
+    font-size: 14.5px;
+    font-weight: 800;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: all 0.15s ease;
+  }
+  .page-tab.active {
+    background: linear-gradient(135deg, rgba(212, 175, 55, 0.22), rgba(20, 83, 45, 0.55));
+    border-color: rgba(248, 228, 168, 0.55);
+    color: #f8e4a8;
+  }
+  .diag-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #4ade80;
+    display: inline-block;
+  }
+  .diag-dot.warn { background: #f59e0b; }
+  .diag-dot.crit { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* Embedded Diagnostics Styles */
+  .diag-env {
+    font-family: monospace;
+    font-size: 12px;
+    color: #94a3b8;
+    background: rgba(8, 17, 12, 0.78);
+    border: 1px solid rgba(212, 175, 55, 0.22);
+    border-radius: 10px;
+    padding: 9px 12px;
+    margin-bottom: 12px;
+    word-break: break-word;
+  }
+  .diag-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .diag-btn {
+    background: #13251b;
+    color: #e2e8f0;
+    border: 1px solid rgba(212, 175, 55, 0.4);
+    border-radius: 9px;
+    padding: 8px 13px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .diag-btn.primary { background: #d4af37; color: #09100c; border-color: #f8e4a8; }
+  .diag-btn.danger { background: rgba(153, 27, 27, 0.72); border-color: #f87171; color: #fee2e2; }
+  .diag-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .dcard {
+    background: rgba(13, 26, 19, 0.9);
+    border: 1px solid rgba(212, 175, 55, 0.24);
+    border-radius: 12px;
+    padding: 11px 13px;
+  }
+  .dcard.ok { border-color: rgba(74, 222, 128, 0.42); }
+  .dcard.warn { border-color: #f59e0b; background: rgba(120, 53, 15, 0.24); }
+  .dcard.crit { border-color: #ef4444; background: rgba(127, 29, 29, 0.3); }
+  .dcard .k { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.9px; color: #94a3b8; font-weight: 700; }
+  .dcard .v { font-size: 18px; font-weight: 800; color: #f8fafc; margin-top: 4px; font-family: monospace; }
+  .dcard .s { font-size: 11px; color: #94a3b8; margin-top: 3px; font-family: monospace; }
+  .dalert {
+    background: rgba(127, 29, 29, 0.34);
+    border: 1px solid #f87171;
+    border-radius: 12px;
+    padding: 12px 14px;
+    margin-bottom: 12px;
+  }
+  .dalert.clean { background: rgba(20, 83, 45, 0.28); border-color: rgba(74, 222, 128, 0.45); }
+  .dalert h3 { font-size: 14px; margin-bottom: 5px; color: #fecaca; }
+  .dalert.clean h3 { color: #86efac; }
+  .dalert pre { font-family: monospace; font-size: 11.5px; white-space: pre-wrap; word-break: break-word; color: #e2e8f0; }
+  .dfilters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; align-items: center; }
+  .dchip {
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 700;
+    background: #0f1f16;
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    color: #cbd5e1;
+    cursor: pointer;
+  }
+  .dchip.active { background: #d4af37; color: #09100c; border-color: #f8e4a8; }
+  .dlogbox {
+    background: #040806;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 12px;
+    padding: 11px;
+    max-height: 440px;
+    overflow: auto;
+    font-family: monospace;
+    font-size: 11.5px;
+  }
+  .dline { padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,0.04); white-space: pre-wrap; word-break: break-word; }
+  .dline.CRASH { color: #fca5a5; font-weight: 700; }
+  .dline.MEMORY { color: #fde68a; }
+  .dline.POWER { color: #93c5fd; }
+  .dline.WEBVIEW { color: #f0abfc; }
+  .dline.HTTP { color: #fdba74; }
+  .dline.JS { color: #fda4af; }
+  .dline.HEALTH { color: #94a3b8; }
+  .dline.LIFECYCLE { color: #86efac; }
+  #diagToast {
+    position: fixed;
+    bottom: 18px;
+    right: 18px;
+    background: #16a34a;
+    color: #fff;
+    padding: 10px 16px;
+    border-radius: 10px;
+    font-weight: 700;
+    display: none;
+    z-index: 99;
+  }
 </style>
 </head>
 <body>
@@ -181,27 +330,60 @@
       <img class="head-logo" src="/assets/app_icon.png" alt="Countertop Picture Show">
       <h1>Countertop Picture Show</h1>
     </div>
-    <p>Send photos &amp; videos directly from your phone over Wi-Fi</p>
-    <span class="opt-pill">&#10024; Auto-Optimized to 1400px HD JPEG for Photo Frame</span>
+    <p>Manage photos &amp; videos or inspect live tablet health over Wi-Fi</p>
+    <span class="opt-pill">&#10024; Auto-Optimized to 1400px HD JPEG &bull; Live Flight Recorder Built-In</span>
   </div>
 
-  <div class="drop-card">
-    <label class="pick-btn" for="fileInput">&#128247; Select Photos or Videos</label>
-    <input id="fileInput" type="file" multiple accept="image/*,video/mp4,video/quicktime,video/webm">
-    <div class="sub-note">Pick 1 or many at once &bull; Portrait photos pair side-by-side automatically &bull; Videos up to 35 MB</div>
+  <div class="page-tabs">
+    <button class="page-tab active" id="tabBtnUpload" onclick="switchPageTab('upload')">&#128247; Photos &amp; Videos</button>
+    <button class="page-tab" id="tabBtnDiag" onclick="switchPageTab('diagnostics')"><span class="diag-dot" id="diagHealthDot"></span> &#128202; Diagnostics &amp; Logs</button>
   </div>
 
-  <div class="log-list" id="logList"></div>
+  <!-- TAB 1: PHOTOS & VIDEOS -->
+  <div class="tab-panel active" id="panelUpload">
+    <div class="drop-card">
+      <label class="pick-btn" for="fileInput">&#128247; Select Photos or Videos</label>
+      <input id="fileInput" type="file" multiple accept="image/*,video/mp4,video/quicktime,video/webm">
+      <div class="sub-note">Pick 1 or many at once &bull; Portrait photos pair side-by-side automatically &bull; Videos up to 35 MB</div>
+    </div>
 
-  <div class="sec-head">
-    <h2>On Countertop (<span id="photoCount">0</span>)</h2>
-    <div style="display:flex;gap:8px;">
-      <a class="mini-btn" href="/diagnostics" style="text-decoration:none;color:#fde68a;border-color:rgba(212,175,55,0.45);">&#128202; Diagnostics</a>
+    <div class="log-list" id="logList"></div>
+
+    <div class="sec-head">
+      <h2>On Countertop (<span id="photoCount">0</span>)</h2>
       <button class="mini-btn" onclick="loadGallery()">&#8635; Refresh</button>
     </div>
+    <div class="grid" id="galleryGrid"></div>
   </div>
-  <div class="grid" id="galleryGrid"></div>
+
+  <!-- TAB 2: EMBEDDED FLIGHT RECORDER DIAGNOSTICS -->
+  <div class="tab-panel" id="panelDiagnostics">
+    <div class="diag-env" id="diagEnvLine">Loading tablet Flight Recorder telemetry...</div>
+    <div class="diag-actions">
+      <button class="diag-btn primary" onclick="copyDiagReport()">&#128203; Copy Report</button>
+      <a class="diag-btn" href="/api/diagnostics/raw" download="countertop-diag.txt">&#8681; Download Raw Log</a>
+      <button class="diag-btn" onclick="loadDiagnostics()">&#8635; Refresh Now</button>
+      <button class="diag-btn danger" onclick="clearDiagnostics()">&#128465; Clear Logs</button>
+    </div>
+    <div class="diag-cards" id="diagCards"></div>
+    <div id="diagUncleanBox"></div>
+    <div id="diagOsExitsBox"></div>
+    <div class="dfilters">
+      <span style="font-size:11.5px;color:#94a3b8;font-weight:700;margin-right:4px;">FILTER:</span>
+      <button class="dchip active" onclick="setDiagFilter('ALL', this)">ALL</button>
+      <button class="dchip" onclick="setDiagFilter('CRASH', this)">CRASH</button>
+      <button class="dchip" onclick="setDiagFilter('MEMORY', this)">MEMORY</button>
+      <button class="dchip" onclick="setDiagFilter('LIFECYCLE', this)">LIFECYCLE</button>
+      <button class="dchip" onclick="setDiagFilter('POWER', this)">POWER</button>
+      <button class="dchip" onclick="setDiagFilter('WEBVIEW', this)">WEBVIEW</button>
+      <button class="dchip" onclick="setDiagFilter('HTTP', this)">HTTP</button>
+      <button class="dchip" onclick="setDiagFilter('JS', this)">JS</button>
+      <button class="dchip" onclick="setDiagFilter('HEALTH', this)">HEALTH</button>
+    </div>
+    <div class="dlogbox" id="diagLogBox">Loading events...</div>
+  </div>
 </div>
+<div id="diagToast">Copied diagnostic report!</div>
 
 <script>
   const MAX_EDGE = 1400;
@@ -378,6 +560,158 @@
   }
 
   loadGallery();
+
+  // ==================== EMBEDDED FLIGHT RECORDER DIAGNOSTICS ====================
+  let diagData = null;
+  let diagFilter = 'ALL';
+  let activePageTab = 'upload';
+  let diagPollTimer = null;
+
+  function escHtml(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function fmtUptime(sec) {
+    sec = Number(sec || 0);
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    return (h > 0 ? h + 'h ' : '') + m + 'm ' + s + 's';
+  }
+
+  function switchPageTab(tab) {
+    activePageTab = tab;
+    document.getElementById('tabBtnUpload').className = tab === 'upload' ? 'page-tab active' : 'page-tab';
+    document.getElementById('tabBtnDiag').className = tab === 'diagnostics' ? 'page-tab active' : 'page-tab';
+    document.getElementById('panelUpload').className = tab === 'upload' ? 'tab-panel active' : 'tab-panel';
+    document.getElementById('panelDiagnostics').className = tab === 'diagnostics' ? 'tab-panel active' : 'tab-panel';
+    if (tab === 'diagnostics') {
+      loadDiagnostics();
+      if (!diagPollTimer) {
+        diagPollTimer = setInterval(() => {
+          if (activePageTab === 'diagnostics') loadDiagnostics();
+        }, 5000);
+      }
+    }
+  }
+
+  function setDiagFilter(cat, btn) {
+    diagFilter = cat;
+    document.querySelectorAll('.dchip').forEach((c) => c.className = 'dchip');
+    if (btn) btn.className = 'dchip active';
+    renderDiagLogs();
+  }
+
+  function renderDiagLogs() {
+    const box = document.getElementById('diagLogBox');
+    if (!diagData || !diagData.events) {
+      box.textContent = 'No events recorded yet.';
+      return;
+    }
+    const evs = diagData.events.slice().reverse();
+    const out = [];
+    const cats = ['CRASH', 'MEMORY', 'POWER', 'WEBVIEW', 'HTTP', 'JS', 'HEALTH', 'LIFECYCLE'];
+    for (const line of evs) {
+      if (diagFilter !== 'ALL' && line.indexOf('[' + diagFilter + ']') === -1) continue;
+      let cls = 'dline';
+      for (const c of cats) {
+        if (line.indexOf('[' + c + ']') !== -1) { cls += ' ' + c; break; }
+      }
+      out.push('<div class="' + cls + '">' + escHtml(line) + '</div>');
+    }
+    box.innerHTML = out.length ? out.join('') : '<div class="dline">No events matching ' + escHtml(diagFilter) + '.</div>';
+  }
+
+  function renderDiagnostics(d) {
+    diagData = d;
+    document.getElementById('diagEnvLine').textContent = d.env || '';
+    const m = d.live || {};
+    const dot = document.getElementById('diagHealthDot');
+    if (m.lowMem || d.lastUncleanExit) dot.className = 'diag-dot crit';
+    else if (m.availMb >= 0 && m.availMb < 185) dot.className = 'diag-dot warn';
+    else dot.className = 'diag-dot';
+
+    const fdWarn = (m.fds > 0 && m.fdLimit > 0 && m.fds > m.fdLimit * 0.65) ? 'crit' : (m.fds > 350 ? 'warn' : 'ok');
+    const memWarn = m.lowMem ? 'crit' : (m.availMb >= 0 && m.availMb < 185 ? 'warn' : 'ok');
+    const battWarn = (!m.ignoreBattOpt) ? 'warn' : 'ok';
+
+    document.getElementById('diagCards').innerHTML =
+      '<div class="dcard ok"><div class="k">Uptime (Boot #' + escHtml(m.boot) + ')</div><div class="v">' + fmtUptime(m.uptimeSec) + '</div><div class="s">Screen: ' + (m.screenOn ? 'ON' : 'OFF') + '</div></div>' +
+      '<div class="dcard ' + memWarn + '"><div class="k">RAM (VmRSS / Peak)</div><div class="v">' + escHtml(m.vmRssMb) + ' / ' + escHtml(m.vmPeakMb) + ' MB</div><div class="s">Avail ' + escHtml(m.availMb) + 'MB' + (m.lowMem ? ' · LOW MEM!' : '') + '</div></div>' +
+      '<div class="dcard"><div class="k">Native / Java Heap</div><div class="v">' + escHtml(m.nativeMb) + ' / ' + escHtml(m.javaMb) + ' MB</div><div class="s">Java Max: ' + escHtml(m.javaMaxMb) + ' MB</div></div>' +
+      '<div class="dcard ' + fdWarn + '"><div class="k">FDs / Threads</div><div class="v">' + escHtml(m.fds) + ' / ' + escHtml(m.threads) + '</div><div class="s">FD Limit: ' + escHtml(m.fdLimit) + '</div></div>' +
+      '<div class="dcard"><div class="k">HTTP Pool</div><div class="v">' + escHtml(m.httpActive) + ' active</div><div class="s">Queued: ' + escHtml(m.httpQueued) + '</div></div>' +
+      '<div class="dcard ' + battWarn + '"><div class="k">Power &amp; Battery</div><div class="v">' + escHtml(m.battPct) + '% (' + escHtml(m.plugged) + ')</div><div class="s">Temp: ' + escHtml(m.battTempC) + 'C · OptOff: ' + (m.ignoreBattOpt ? 'YES' : 'NO') + '</div></div>';
+
+    const uBox = document.getElementById('diagUncleanBox');
+    if (d.lastUncleanExit) {
+      uBox.innerHTML = '<div class="dalert"><h3>Last Unclean Exit Snapshot (Pre-Death State)</h3><pre>' + escHtml(JSON.stringify(d.lastUncleanExit, null, 2)) + '</pre></div>';
+    } else {
+      uBox.innerHTML = '<div class="dalert clean"><h3>Clean Running State (No Unclean Exit)</h3><pre>JS State: ' + escHtml(m.jsState || '{}') + '</pre></div>';
+    }
+
+    const oBox = document.getElementById('diagOsExitsBox');
+    if (d.osExitHistory && d.osExitHistory.length) {
+      const lines = d.osExitHistory.map((x) =>
+        x.time + ' | ' + x.reason + ' (status=' + x.status + ', rss=' + x.rssMb + 'MB, pss=' + x.pssMb + 'MB) ' + (x.description || '')
+      );
+      oBox.innerHTML = '<div class="dalert"><h3>Android OS Process Exit History</h3><pre>' + escHtml(lines.join('\n')) + '</pre></div>';
+    } else {
+      oBox.innerHTML = '';
+    }
+    renderDiagLogs();
+  }
+
+  async function loadDiagnostics() {
+    try {
+      const resp = await fetch('/api/diagnostics?t=' + Date.now());
+      if (!resp.ok) {
+        document.getElementById('diagEnvLine').textContent = 'Diagnostics API is only available when connected directly to the Countertop tablet app.';
+        return;
+      }
+      const data = await resp.json();
+      renderDiagnostics(data);
+    } catch (e) {
+      document.getElementById('diagEnvLine').textContent = 'Unable to load diagnostics right now.';
+    }
+  }
+
+  async function clearDiagnostics() {
+    if (!confirm('Clear saved Flight Recorder logs on the tablet?')) return;
+    try {
+      await fetch('/api/diagnostics/clear', { method: 'POST' });
+      loadDiagnostics();
+    } catch (e) {}
+  }
+
+  function copyDiagReport() {
+    if (!diagData) return;
+    const txt = '=== COUNTERTOP DIAGNOSTICS ===\n'
+      + 'ENV: ' + (diagData.env || '') + '\n'
+      + 'LIVE: ' + JSON.stringify(diagData.live || {}) + '\n'
+      + 'LAST_UNCLEAN_EXIT: ' + JSON.stringify(diagData.lastUncleanExit) + '\n'
+      + 'OS_EXIT_HISTORY: ' + JSON.stringify(diagData.osExitHistory || []) + '\n'
+      + 'RECENT_EVENTS:\n' + (diagData.events || []).slice(-60).join('\n');
+    const toast = () => {
+      const el = document.getElementById('diagToast');
+      el.style.display = 'block';
+      setTimeout(() => { el.style.display = 'none'; }, 2200);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(toast);
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = txt; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); toast(); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+  }
+
+  // Check health dot once on load, and support direct #diagnostics link
+  loadDiagnostics();
+  if (location.hash === '#diagnostics' || location.search.indexOf('tab=diagnostics') !== -1) {
+    switchPageTab('diagnostics');
+  }
 </script>
 </body>
 </html>
