@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://gmascagni.github.io/countertop/"><strong>Live Showcase Webpage</strong></a> &nbsp;&bull;&nbsp;
-  <a href="docs/downloads/CountertopPictureShow_v1.8.apk"><strong>Download Public APK (v1.8)</strong></a> &nbsp;&bull;&nbsp;
+  <a href="docs/downloads/CountertopPictureShow_v1.9.apk"><strong>Download Public APK (v1.9)</strong></a> &nbsp;&bull;&nbsp;
   <a href="#quick-install-on-your-tablet"><strong>Quick Install</strong></a>
 </p>
 
@@ -28,7 +28,7 @@
 
 ## Quick Install on Your Tablet
 
-1. Download **[CountertopPictureShow_v1.8.apk](docs/downloads/CountertopPictureShow_v1.8.apk)** directly on your Android tablet (Android 6.0 / API 23+).
+1. Download **[CountertopPictureShow_v1.9.apk](docs/downloads/CountertopPictureShow_v1.9.apk)** directly on your Android tablet (Android 6.0 / API 23+).
    - The public APK includes **11 scenic sample photos** (landscape & portrait) so you can preview both single and dual-portrait layouts immediately, with **zero personal data or API keys** bundled.
 2. Tap the downloaded APK in your notification shade and allow installs from Chrome/Files if prompted.
 3. Add your own photos anytime:
@@ -39,7 +39,7 @@
 
 ## Project Structure
 
-- `docs/` — Cutting-edge GitHub Pages showcase website ([docs/index.html](docs/index.html)) & public release APK ([docs/downloads/CountertopPictureShow_v1.8.apk](docs/downloads/CountertopPictureShow_v1.8.apk)).
+- `docs/` — Cutting-edge GitHub Pages showcase website ([docs/index.html](docs/index.html)) & public release APK ([docs/downloads/CountertopPictureShow_v1.9.apk](docs/downloads/CountertopPictureShow_v1.9.apk)).
 - `android-app/` — Standalone Android Gradle project (`com.mascagni.photoviewer`, `minSdk 23`, `targetSdk 34`, `compileSdk 35`):
   - `MainActivity.java` — Kiosk WebView host with `onRenderProcessGone()` crash recovery, native heartbeat watchdog, wake-lock, seamless WebView recycling, and native mic recording bridge.
   - `KitchenHttpServer.java` — Bounded-thread-pool NanoHTTPD server with header-only image dimension scanning, filename deduplication, microSD auto-discovery, Wi-Fi uploads, weather, radio streams, news, TTS, and optional Gemini assistant.

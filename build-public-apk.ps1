@@ -8,7 +8,7 @@ $photosDir = Join-Path $assetsDir "photos"
 $webAssets = Join-Path $assetsDir "web\assets"
 $configPath = Join-Path $assetsDir "config.json"
 $outDir = Join-Path $root "docs\downloads"
-$outApk = Join-Path $outDir "CountertopPictureShow_v1.8.apk"
+$outApk = Join-Path $outDir "CountertopPictureShow_v1.9.apk"
 
 # Locate JDK 17
 $jdkCandidates = @(
@@ -85,7 +85,7 @@ try {
     $cfgEntry = $zip.GetEntry("assets/config.json")
     $sr = New-Object System.IO.StreamReader($cfgEntry.Open())
     $cfgTxt = $sr.ReadToEnd(); $sr.Close()
-    if ($cfgTxt -match 'AIza') { throw "SECURITY ABORT: API key detected in public APK!" }
+    if ($cfgTxt -notmatch '"GEMINI_API_KEY"\s*:\s*""') { throw "SECURITY ABORT: Non-empty API key detected in public APK!" }
     $nonSample = $zip.Entries | Where-Object { $_.FullName -like "assets/photos/*" -and $_.FullName -notlike "assets/photos/sample_*" }
     if ($nonSample) { throw "PRIVACY ABORT: Non-sample photo detected in public APK: $($nonSample[0].FullName)" }
     $sampleCount = ($zip.Entries | Where-Object { $_.FullName -like "assets/photos/sample_*" }).Count

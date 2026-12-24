@@ -20,6 +20,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.Closeable;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
@@ -52,6 +53,7 @@ import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.Collections;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -72,6 +74,7 @@ public class KitchenHttpServer extends NanoHTTPD {
     private String geminiApiKey = "";
     private final Map<String, int[]> photoDimCache = new ConcurrentHashMap<>();
     private final ThreadPoolExecutor httpPool;
+    private final AtomicReference<Closeable> activeStreamRef = new AtomicReference<>(null);
 
     private final Object weatherLock = new Object();
     private volatile long weatherTs = 0;
@@ -255,8 +258,16 @@ public class KitchenHttpServer extends NanoHTTPD {
         return httpPool != null ? httpPool.getQueue().size() : 0;
     }
 
+    private void cancelActiveStream() {
+        Closeable prev = activeStreamRef.getAndSet(null);
+        if (prev != null) {
+            try { prev.close(); } catch (Throwable ignored) {}
+        }
+    }
+
     @Override
     public void stop() {
+        cancelActiveStream();
         super.stop();
         try { httpPool.shutdownNow(); } catch (Throwable ignored) {}
         try { http.dispatcher().cancelAll(); } catch (Throwable ignored) {}
@@ -294,6 +305,10 @@ public class KitchenHttpServer extends NanoHTTPD {
                 return jsonResponse(Response.Status.OK, "{\"ok\":true}");
             }
             if (method == Method.GET && uri.equals("/api/weather")) return handleWeather();
+            if (uri.equals("/api/stream/stop")) {
+                cancelActiveStream();
+                return jsonResponse(Response.Status.OK, "{\"ok\":true}");
+            }
             if (method == Method.GET && uri.equals("/api/stream")) return handleStream(params.get("ch"));
             if (method == Method.GET && uri.equals("/api/tts")) return handleTts(session, params.get("text"));
             if (method == Method.POST && uri.equals("/api/ask")) return handleAsk(session, false);
@@ -523,6 +538,9 @@ public class KitchenHttpServer extends NanoHTTPD {
             for (int i = 0; i < SOMA_HOSTS.length; i++) urls[i] = "https://" + SOMA_HOSTS[i] + "/" + slug;
         }
 
+        // Abort any previously playing upstream stream immediately so old audio cannot bleed through
+        cancelActiveStream();
+
         for (String target : urls) {
             try {
                 Request req = new Request.Builder()
@@ -530,17 +548,40 @@ public class KitchenHttpServer extends NanoHTTPD {
                     .header("User-Agent", "VLC/3.0.20 LibVLC/3.0.20")
                     .build();
                 final Call call = streamHttp.newCall(req);
+                final Closeable pendingCloser = new Closeable() {
+                    @Override public void close() {
+                        try { call.cancel(); } catch (Throwable ignored) {}
+                    }
+                };
+                activeStreamRef.set(pendingCloser);
                 final okhttp3.Response resp = call.execute();
+                if (call.isCanceled()) {
+                    try { resp.close(); } catch (Throwable ignored) {}
+                    return newFixedLengthResponse(Response.Status.OK, "text/plain", "Stopped");
+                }
                 if (resp.isSuccessful() && resp.body() != null) {
                     String ct = resp.header("Content-Type", "audio/mpeg");
                     final AtomicBoolean closed = new AtomicBoolean(false);
-                    InputStream wrapped = new FilterInputStream(resp.body().byteStream()) {
-                        @Override public void close() throws IOException {
+                    final InputStream rawStream = resp.body().byteStream();
+                    final Closeable streamCloser = new Closeable() {
+                        @Override public void close() {
                             if (closed.compareAndSet(false, true)) {
-                                try { super.close(); } catch (Throwable ignored) {}
                                 try { call.cancel(); } catch (Throwable ignored) {}
+                                try { rawStream.close(); } catch (Throwable ignored) {}
                                 try { resp.close(); } catch (Throwable ignored) {}
                             }
+                        }
+                    };
+                    if (!activeStreamRef.compareAndSet(pendingCloser, streamCloser)) {
+                        // A newer stop or channel switch arrived while connecting
+                        streamCloser.close();
+                        return newFixedLengthResponse(Response.Status.OK, "text/plain", "Stopped");
+                    }
+                    InputStream wrapped = new FilterInputStream(rawStream) {
+                        @Override public void close() throws IOException {
+                            activeStreamRef.compareAndSet(streamCloser, null);
+                            streamCloser.close();
+                            try { super.close(); } catch (Throwable ignored) {}
                         }
                     };
                     Response r = newChunkedResponse(Response.Status.OK, ct, wrapped);
@@ -548,6 +589,7 @@ public class KitchenHttpServer extends NanoHTTPD {
                     r.setKeepAlive(false);
                     return r;
                 }
+                activeStreamRef.compareAndSet(pendingCloser, null);
                 resp.close();
             } catch (Exception ignored) {}
         }

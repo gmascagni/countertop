@@ -878,6 +878,74 @@
   }
   .picker-modal-head h2 { font-size: 20px; color: #86efac; text-transform: uppercase; letter-spacing: 1px; }
   .picker-iframe { -webkit-flex: 1; flex: 1; width: 100%; border: none; background: #0c0e10; }
+  .picker-tabs {
+    display: -webkit-flex; display: flex;
+    background: #08120d;
+    border-bottom: 1px solid rgba(212, 175, 55, 0.28);
+    padding: 6px 14px;
+  }
+  .picker-tab-btn {
+    -webkit-flex: 1; flex: 1;
+    background: rgba(15, 29, 21, 0.7);
+    color: #cbd5e1;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    border-radius: 10px;
+    padding: 9px 12px;
+    font-size: 16px;
+    font-weight: 800;
+    cursor: pointer;
+    margin-right: 8px;
+  }
+  .picker-tab-btn:last-child { margin-right: 0; }
+  .picker-tab-btn.active {
+    background: linear-gradient(135deg, rgba(212, 175, 55, 0.26), rgba(20, 83, 45, 0.65));
+    border-color: rgba(248, 228, 168, 0.65);
+    color: #f8e4a8;
+  }
+  .pdiag-dot {
+    display: inline-block;
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: #4ade80;
+    margin-right: 6px;
+    vertical-align: middle;
+  }
+  .pdiag-dot.warn { background: #f59e0b; }
+  .pdiag-dot.crit { background: #ef4444; }
+  .picker-pane { -webkit-flex: 1; flex: 1; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; min-height: 0; overflow: hidden; }
+  .picker-diag-scroll { -webkit-flex: 1; flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 12px 16px 20px; }
+  .pdiag-env { font-family: monospace; font-size: 12.5px; color: #cbd5e1; background: rgba(7, 16, 11, 0.9); border: 1px solid rgba(212, 175, 55, 0.25); border-radius: 10px; padding: 8px 12px; margin-bottom: 10px; word-break: break-word; }
+  .pdiag-bar { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; -webkit-align-items: center; align-items: center; margin-bottom: 10px; }
+  .pdiag-bar .tac-btn { margin-right: 8px; margin-bottom: 6px; padding: 7px 13px; font-size: 14px; }
+  .pdiag-cards { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; margin: 0 -5px 8px; }
+  .pdiag-card { width: 33.33%; padding: 0 5px 10px; box-sizing: border-box; }
+  .pdiag-card-in { background: rgba(13, 26, 19, 0.92); border: 1px solid rgba(212, 175, 55, 0.26); border-radius: 10px; padding: 9px 11px; }
+  .pdiag-card-in.ok { border-color: rgba(74, 222, 128, 0.48); }
+  .pdiag-card-in.warn { border-color: #f59e0b; background: rgba(120, 53, 15, 0.28); }
+  .pdiag-card-in.crit { border-color: #ef4444; background: rgba(127, 29, 29, 0.34); }
+  .pdiag-k { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.8px; color: #94a3b8; font-weight: 700; }
+  .pdiag-v { font-size: 17px; font-weight: 800; color: #f8fafc; margin-top: 3px; font-family: monospace; }
+  .pdiag-s { font-size: 11px; color: #94a3b8; margin-top: 2px; font-family: monospace; }
+  .pdiag-alert { background: rgba(127, 29, 29, 0.36); border: 1px solid #f87171; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+  .pdiag-alert.clean { background: rgba(20, 83, 45, 0.3); border-color: rgba(74, 222, 128, 0.48); }
+  .pdiag-alert h4 { font-size: 13.5px; color: #fecaca; margin-bottom: 4px; }
+  .pdiag-alert.clean h4 { color: #86efac; }
+  .pdiag-alert pre { font-family: monospace; font-size: 11.5px; white-space: pre-wrap; word-break: break-word; color: #e2e8f0; margin: 0; }
+  .pdiag-filters { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; margin-bottom: 8px; }
+  .pdiag-chip { padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #0f1f16; border: 1px solid rgba(148, 163, 184, 0.32); color: #cbd5e1; margin-right: 6px; margin-bottom: 6px; cursor: pointer; }
+  .pdiag-chip.active { background: #d4af37; color: #09100c; border-color: #f8e4a8; }
+  .pdiag-logbox { background: #040806; border: 1px solid rgba(148, 163, 184, 0.24); border-radius: 10px; padding: 10px; max-height: 250px; overflow-y: auto; -webkit-overflow-scrolling: touch; font-family: monospace; font-size: 11.5px; color: #cbd5e1; }
+  .pdiag-line { padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,0.05); white-space: pre-wrap; word-break: break-word; }
+  .pdiag-line.CRASH { color: #fca5a5; font-weight: 700; }
+  .pdiag-line.MEMORY { color: #fde68a; }
+  .pdiag-line.POWER { color: #93c5fd; }
+  .pdiag-line.WEBVIEW { color: #f0abfc; }
+  .pdiag-line.HTTP { color: #fdba74; }
+  .pdiag-line.JS { color: #fda4af; }
+  .pdiag-line.HEALTH { color: #94a3b8; }
+  .pdiag-line.LIFECYCLE { color: #86efac; }
+  .radio-stop-pill { display: none; background: #dc2626; color: #fff; border: 1px solid #fca5a5; border-radius: 8px; padding: 2px 9px; font-size: 12px; font-weight: 800; margin-left: 8px; cursor: pointer; vertical-align: middle; }
+  .radio-stop-pill.show { display: inline-block; }
 
   .alarm-open-btn, .sleep-open-btn {
     position: absolute;
@@ -3056,7 +3124,7 @@
     </div>
 
     <div class="widget music-widget snow-cap">
-      <div class="widget-label"><span>Kitchen Radio, News &amp; Emergency</span><span id="musicStatus">Tap any channel</span></div>
+      <div class="widget-label"><span>Kitchen Radio, News &amp; Emergency</span><span><span id="musicStatus">Tap any channel</span><button class="radio-stop-pill" id="radioStopBtn" onclick="stopRadioPlayer('Stopped')">&#9632; Stop</button></span></div>
       <div class="music-row">
         <button class="music-btn holiday" id="st-holiday" onclick="toggleStation('holiday', 'Holiday Radio')">&#127876; Holiday</button>
         <button class="music-btn" id="st-rock" onclick="toggleStation('rock', 'Rock')">Rock</button>
@@ -3118,18 +3186,49 @@
         <button class="tac-btn active" onclick="closePhotoPicker()">&#10003; Done</button>
       </div>
     </div>
-    <div style="background:rgba(30,58,138,0.34);border:1px solid rgba(147,197,253,0.45);border-radius:10px;padding:8px 14px;margin-bottom:8px;display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;-webkit-justify-content:space-between;justify-content:space-between;color:#e0f2fe;font-size:15px;">
-      <span>&#128241; <b>Send from Phone over Wi-Fi</b> (auto-optimized to 1400px HD): <code id="pickerWifiUrl" style="background:rgba(2,6,23,0.75);padding:3px 9px;border-radius:6px;color:#fde68a;font-size:15px;font-weight:700;">http://.../upload.html</code></span>
-      <span style="font-size:13px;color:#86efac;font-weight:700;" id="pickerWifiCount">0 items</span>
+    <div class="picker-tabs">
+      <button class="picker-tab-btn active" id="pickerTabPhotos" onclick="switchPickerTab('photos')">&#128247; Add Photos &amp; Videos</button>
+      <button class="picker-tab-btn" id="pickerTabDiag" onclick="switchPickerTab('diagnostics')"><span class="pdiag-dot" id="pickerDiagDot"></span>&#128202; Diagnostics &amp; Logs</button>
     </div>
-    <iframe class="picker-iframe" id="pickerIframe" src="about:blank"></iframe>
-    <div id="pickerOfflineNotice" style="display:none;padding:24px;color:#e2f5e9;font-size:18px;line-height:1.6;">
-      <h3 style="color:#fde68a;font-size:24px;margin-bottom:10px;">&#128241; Send Photos &amp; Videos From Your Phone (Wi-Fi)</h3>
-      <p style="margin-bottom:12px;">Open this address in <b>Safari (iPhone)</b> or <b>Chrome (Android)</b> while connected to your home Wi-Fi:</p>
-      <div id="pickerWifiBigUrl" style="background:rgba(2,6,23,0.85);border:2px solid #60a5fa;border-radius:12px;padding:14px 18px;font-size:24px;font-weight:700;color:#fde68a;text-align:center;margin-bottom:16px;letter-spacing:0.6px;">http://.../upload.html</div>
-      <p style="margin-bottom:10px;">&#10024; <b>Auto-Optimized:</b> Every photo is automatically resized on your phone to crisp 1400px HD JPEG (~180 KB) so your frame loads fast and holds thousands of memories.</p>
-      <p style="margin-bottom:10px;">You currently have <b id="pickerOfflineCount">0</b> photos &amp; videos loaded (Phone Wi-Fi uploads + built-in album + microSD card).</p>
-      <p style="font-size:15px;color:#94a3b8;"><b>microSD Option:</b> You can also copy JPG/PNG/MP4 files into <code>KitchenHub/Photos</code> on your microSD card and tap <b>Refresh Photos</b> above.</p>
+    <div class="picker-pane" id="pickerPhotosPane">
+      <div style="background:rgba(30,58,138,0.34);border:1px solid rgba(147,197,253,0.45);border-radius:10px;padding:8px 14px;margin:8px 12px;display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;-webkit-justify-content:space-between;justify-content:space-between;color:#e0f2fe;font-size:15px;">
+        <span>&#128241; <b>Send from Phone over Wi-Fi</b> (auto-optimized to 1400px HD): <code id="pickerWifiUrl" style="background:rgba(2,6,23,0.75);padding:3px 9px;border-radius:6px;color:#fde68a;font-size:15px;font-weight:700;">http://.../upload.html</code></span>
+        <span style="font-size:13px;color:#86efac;font-weight:700;" id="pickerWifiCount">0 items</span>
+      </div>
+      <iframe class="picker-iframe" id="pickerIframe" src="about:blank"></iframe>
+      <div id="pickerOfflineNotice" style="display:none;padding:24px;color:#e2f5e9;font-size:18px;line-height:1.6;overflow-y:auto;-webkit-overflow-scrolling:touch;">
+        <h3 style="color:#fde68a;font-size:24px;margin-bottom:10px;">&#128241; Send Photos &amp; Videos From Your Phone (Wi-Fi)</h3>
+        <p style="margin-bottom:12px;">Open this address in <b>Safari (iPhone)</b> or <b>Chrome (Android)</b> while connected to your home Wi-Fi:</p>
+        <div id="pickerWifiBigUrl" style="background:rgba(2,6,23,0.85);border:2px solid #60a5fa;border-radius:12px;padding:14px 18px;font-size:24px;font-weight:700;color:#fde68a;text-align:center;margin-bottom:16px;letter-spacing:0.6px;">http://.../upload.html</div>
+        <p style="margin-bottom:10px;">&#10024; <b>Auto-Optimized:</b> Every photo is automatically resized on your phone to crisp 1400px HD JPEG (~180 KB) so your frame loads fast and holds thousands of memories.</p>
+        <p style="margin-bottom:10px;">You currently have <b id="pickerOfflineCount">0</b> photos &amp; videos loaded (Phone Wi-Fi uploads + built-in album + microSD card).</p>
+        <p style="font-size:15px;color:#94a3b8;"><b>microSD Option:</b> You can also copy JPG/PNG/MP4 files into <code>KitchenHub/Photos</code> on your microSD card and tap <b>Refresh Photos</b> above.</p>
+      </div>
+    </div>
+    <div class="picker-pane" id="pickerDiagPane" style="display:none;">
+      <div class="picker-diag-scroll">
+        <div class="pdiag-env" id="pickerDiagEnv">Loading tablet Flight Recorder telemetry...</div>
+        <div class="pdiag-bar">
+          <button class="tac-btn active" onclick="loadPickerDiagnostics()">&#8635; Refresh Now</button>
+          <button class="tac-btn" style="background:rgba(153,27,27,0.75);border-color:#f87171;color:#fee2e2;" onclick="clearPickerDiagnostics()">&#128465; Clear Logs</button>
+          <span style="font-size:13px;color:#94a3b8;margin-left:6px;">Also available from phone/PC at <code id="pickerDiagUrl" style="color:#fde68a;">http://.../upload.html#diagnostics</code></span>
+        </div>
+        <div class="pdiag-cards" id="pickerDiagCards"></div>
+        <div id="pickerDiagUnclean"></div>
+        <div id="pickerDiagOsExits"></div>
+        <div class="pdiag-filters" id="pickerDiagFilters">
+          <button class="pdiag-chip active" onclick="setPickerDiagFilter('ALL', this)">ALL</button>
+          <button class="pdiag-chip" onclick="setPickerDiagFilter('CRASH', this)">CRASH</button>
+          <button class="pdiag-chip" onclick="setPickerDiagFilter('MEMORY', this)">MEMORY</button>
+          <button class="pdiag-chip" onclick="setPickerDiagFilter('LIFECYCLE', this)">LIFECYCLE</button>
+          <button class="pdiag-chip" onclick="setPickerDiagFilter('POWER', this)">POWER</button>
+          <button class="pdiag-chip" onclick="setPickerDiagFilter('WEBVIEW', this)">WEBVIEW</button>
+          <button class="pdiag-chip" onclick="setPickerDiagFilter('HTTP', this)">HTTP</button>
+          <button class="pdiag-chip" onclick="setPickerDiagFilter('JS', this)">JS</button>
+          <button class="pdiag-chip" onclick="setPickerDiagFilter('HEALTH', this)">HEALTH</button>
+        </div>
+        <div class="pdiag-logbox" id="pickerDiagLogBox">Loading events...</div>
+      </div>
     </div>
   </div>
 </div>
@@ -4701,6 +4800,64 @@
   // ==================== KITCHEN RADIO (ALL VIA SAME-ORIGIN /api/stream) ====================
   var localTracks = [];
   var localTrackIdx = 0;
+  var radioSessionId = 0;
+  var SILENT_WAV_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+  function setRadioStopBtnVisible(show) {
+    var sb = document.getElementById('radioStopBtn');
+    if (sb) sb.className = show ? 'radio-stop-pill show' : 'radio-stop-pill';
+  }
+
+  // Android 6 Chromium 50 MediaPlayerBridge can ignore removeAttribute('src') on live chunked streams.
+  // Muting, loading a 0-sample silent WAV, replacing the <audio> node, AND calling /api/stream/stop
+  // guarantees instant silence and immediate upstream socket teardown on both client and server.
+  function teardownRadioElement() {
+    var old = document.getElementById('radioPlayer');
+    if (!old) return null;
+    try {
+      old.onended = null;
+      old.onerror = null;
+      old.onplaying = null;
+      old.oncanplay = null;
+      old.onstalled = null;
+      old.muted = true;
+      old.volume = 0;
+      old.pause();
+      old.src = SILENT_WAV_URI;
+      old.load();
+      old.pause();
+    } catch (e) {}
+    try {
+      var fresh = document.createElement('audio');
+      fresh.id = 'radioPlayer';
+      fresh.preload = 'none';
+      if (old.parentNode) {
+        old.parentNode.replaceChild(fresh, old);
+        return fresh;
+      }
+    } catch (e) {}
+    return old;
+  }
+
+  function abortServerRadioStream() {
+    try {
+      var xhr = new XMLHttpRequest();
+      xhr.open('GET', '/api/stream/stop?t=' + Date.now(), true);
+      xhr.timeout = 4000;
+      xhr.send();
+    } catch (e) {}
+  }
+
+  function stopRadioPlayer(statusText, skipServerAbort) {
+    radioSessionId++;
+    currentStation = null;
+    resetMusicButtons();
+    setRadioStopBtnVisible(false);
+    teardownRadioElement();
+    if (!skipServerAbort) abortServerRadioStream();
+    var st = document.getElementById('musicStatus');
+    if (st) st.textContent = statusText || 'Stopped';
+  }
 
   function resetMusicButtons() {
     var ids = ['holiday', 'rock', 'eighties', 'alt80s', 'lofi', 'jazz', 'local', 'news', 'national', 'intl', 'tech', 'emergency'];
@@ -4719,25 +4876,27 @@
   var localTrackErrorStreak = 0;
   function playNextLocalTrack() {
     if (!localTracks.length || currentStation !== 'local') return;
+    var mySession = radioSessionId;
     var track = localTracks[localTrackIdx % localTracks.length];
     localTrackIdx++;
-    var player = document.getElementById('radioPlayer');
+    var player = teardownRadioElement() || document.getElementById('radioPlayer');
     document.getElementById('musicStatus').textContent = 'SD: ' + track.title;
-    player.onended = function() { localTrackErrorStreak = 0; playNextLocalTrack(); };
+    player.onended = function() { if (mySession !== radioSessionId) return; localTrackErrorStreak = 0; playNextLocalTrack(); };
     player.onerror = function() {
+      if (mySession !== radioSessionId) return;
       localTrackErrorStreak++;
       if (localTrackErrorStreak >= localTracks.length) {
-        currentStation = null;
-        resetMusicButtons();
-        document.getElementById('musicStatus').textContent = 'SD tracks unavailable';
+        stopRadioPlayer('SD tracks unavailable');
         return;
       }
-      setTimeout(playNextLocalTrack, 600);
+      setTimeout(function() { if (mySession === radioSessionId) playNextLocalTrack(); }, 600);
     };
     player.onplaying = function() {
+      if (mySession !== radioSessionId) return;
       localTrackErrorStreak = 0;
       document.getElementById('musicStatus').textContent = 'Playing: ' + track.title;
     };
+    player.muted = false;
     player.src = track.url;
     player.volume = ttsBusy ? 0.16 : 1.0;
     player.load();
@@ -4748,40 +4907,33 @@
   function toggleLocalMusic() {
     ensureAudioUnlocked();
     if (typeof stopSleepSound === 'function' && sleepSoundKey) stopSleepSound(true);
-    var player = document.getElementById('radioPlayer');
-    resetMusicButtons();
     if (currentStation === 'local') {
-      player.onended = null; player.onerror = null; player.onplaying = null;
-      player.pause(); player.removeAttribute('src'); player.load();
-      currentStation = null;
-      document.getElementById('musicStatus').textContent = 'Paused';
+      stopRadioPlayer('Stopped');
       return;
     }
+    stopRadioPlayer('Scanning SD card music...');
+    var mySession = radioSessionId;
     currentStation = 'local';
     localTrackErrorStreak = 0;
     var btn = document.getElementById('st-local');
     if (btn) btn.className += ' playing';
-    document.getElementById('musicStatus').textContent = 'Scanning SD card music...';
+    setRadioStopBtnVisible(true);
     var xhr = new XMLHttpRequest();
     xhr.open('GET', '/api/local-music', true);
     xhr.timeout = 10000;
     xhr.onreadystatechange = function() {
-      if (xhr.readyState !== 4 || currentStation !== 'local') return;
+      if (xhr.readyState !== 4 || mySession !== radioSessionId || currentStation !== 'local') return;
       try {
         var data = JSON.parse(xhr.responseText);
         localTracks = shuffle(data.tracks || []);
         localTrackIdx = 0;
         if (!localTracks.length) {
-          currentStation = null;
-          resetMusicButtons();
-          document.getElementById('musicStatus').textContent = 'Put MP3s in SD/KitchenHub/Music';
+          stopRadioPlayer('Put MP3s in SD/KitchenHub/Music');
           return;
         }
         playNextLocalTrack();
       } catch (e) {
-        currentStation = null;
-        resetMusicButtons();
-        document.getElementById('musicStatus').textContent = 'No SD music found';
+        stopRadioPlayer('No SD music found');
       }
     };
     xhr.send();
@@ -4790,33 +4942,31 @@
   function toggleStation(id, name) {
     ensureAudioUnlocked();
     if (typeof stopSleepSound === 'function' && sleepSoundKey) stopSleepSound(true);
-    var player = document.getElementById('radioPlayer');
-    resetMusicButtons();
 
     if (currentStation === id) {
-      player.onerror = null;
-      player.onplaying = null;
-      player.pause();
-      player.removeAttribute('src');
-      player.load();
-      currentStation = null;
-      document.getElementById('musicStatus').textContent = 'Paused';
+      stopRadioPlayer('Stopped');
       return;
     }
 
+    // Tear down any previous stream cleanly before connecting the new station
+    // (skip async /api/stream/stop since /api/stream cancels any prior stream synchronously on the server)
+    stopRadioPlayer('Connecting: ' + name + '...', true);
+    var mySession = radioSessionId;
     currentStation = id;
     var btn = document.getElementById('st-' + id);
     if (btn) btn.className += ' playing';
-    document.getElementById('musicStatus').textContent = 'Connecting: ' + name + '...';
+    setRadioStopBtnVisible(true);
 
-    player.onerror = null;
-    player.pause();
+    var player = document.getElementById('radioPlayer');
+    player.muted = false;
     player.src = '/api/stream?ch=' + encodeURIComponent(id) + '&t=' + Date.now();
     player.volume = ttsBusy ? 0.18 : 1.0;
     player.onplaying = function() {
+      if (mySession !== radioSessionId) return;
       document.getElementById('musicStatus').textContent = 'Playing: ' + name;
     };
     player.onerror = function() {
+      if (mySession !== radioSessionId) return;
       if (currentStation === id) {
         document.getElementById('musicStatus').textContent = 'Stream error — try another channel';
       }
@@ -4825,6 +4975,7 @@
     var p = player.play();
     if (p && p.catch) {
       p.catch(function(err) {
+        if (mySession !== radioSessionId) return;
         document.getElementById('musicStatus').textContent = 'Tap again (' + (err && err.name ? err.name : 'blocked') + ')';
       });
     }
@@ -6290,14 +6441,8 @@
     if (inFrame) exitFrame();
     if (inNightMode) exitNightMode();
     if (sleepSoundKey) stopSleepSound(true);
-    var radio = document.getElementById('radioPlayer');
-    if (radio && currentStation) {
-      try {
-        radio.onended = null; radio.onerror = null; radio.onplaying = null;
-        radio.pause(); radio.removeAttribute('src'); radio.load();
-      } catch (e) {}
-      currentStation = null;
-      resetMusicButtons();
+    if (currentStation) {
+      stopRadioPlayer('Stopped for Alarm');
     }
     document.getElementById('ringTimeDisplay').textContent = formatAlarm12(alarmObj.hour24, alarmObj.min);
     document.getElementById('ringLabelDisplay').textContent = alarmObj.label || 'Alarm';
@@ -6417,12 +6562,8 @@
     var ctx = ensureAudioUnlocked();
     if (!ctx) return;
     // Pause Kitchen Radio so sleep aid plays cleanly
-    var radio = document.getElementById('radioPlayer');
-    if (radio && currentStation) {
-      try { radio.pause(); radio.removeAttribute('src'); radio.load(); } catch (e) {}
-      currentStation = null;
-      resetMusicButtons();
-      document.getElementById('musicStatus').textContent = 'Paused for Sleep Aid';
+    if (currentStation) {
+      stopRadioPlayer('Paused for Sleep Aid');
     }
     stopSleepSound(true);
 
@@ -7902,6 +8043,150 @@
   }
 
   // ==================== INTEGRATED PHOTO & VIDEO PICKER MODAL ====================
+  var pickerActiveTab = 'photos';
+  var pickerDiagData = null;
+  var pickerDiagFilter = 'ALL';
+  var pickerDiagTimer = null;
+
+  function fmtPickerUptime(sec) {
+    sec = Number(sec || 0);
+    var h = Math.floor(sec / 3600);
+    var m = Math.floor((sec % 3600) / 60);
+    var s = sec % 60;
+    return (h > 0 ? h + 'h ' : '') + m + 'm ' + s + 's';
+  }
+
+  function switchPickerTab(tab) {
+    pickerActiveTab = tab;
+    var bPh = document.getElementById('pickerTabPhotos');
+    var bDg = document.getElementById('pickerTabDiag');
+    var pPh = document.getElementById('pickerPhotosPane');
+    var pDg = document.getElementById('pickerDiagPane');
+    if (bPh) bPh.className = tab === 'photos' ? 'picker-tab-btn active' : 'picker-tab-btn';
+    if (bDg) bDg.className = tab === 'diagnostics' ? 'picker-tab-btn active' : 'picker-tab-btn';
+    if (pPh) pPh.style.display = tab === 'photos' ? '' : 'none';
+    if (pDg) pDg.style.display = tab === 'diagnostics' ? '' : 'none';
+    if (tab === 'diagnostics') {
+      loadPickerDiagnostics();
+      if (!pickerDiagTimer) {
+        pickerDiagTimer = setInterval(function() {
+          if (pickerActiveTab === 'diagnostics') loadPickerDiagnostics();
+        }, 5000);
+      }
+    } else if (pickerDiagTimer) {
+      clearInterval(pickerDiagTimer);
+      pickerDiagTimer = null;
+    }
+  }
+
+  function setPickerDiagFilter(cat, btn) {
+    pickerDiagFilter = cat;
+    var wrap = document.getElementById('pickerDiagFilters');
+    if (wrap) {
+      var btns = wrap.getElementsByTagName('button');
+      for (var i = 0; i < btns.length; i++) btns[i].className = 'pdiag-chip';
+    }
+    if (btn) btn.className = 'pdiag-chip active';
+    renderPickerDiagLogs();
+  }
+
+  function renderPickerDiagLogs() {
+    var box = document.getElementById('pickerDiagLogBox');
+    if (!box) return;
+    if (!pickerDiagData || !pickerDiagData.events) {
+      box.textContent = 'No events recorded yet.';
+      return;
+    }
+    var evs = pickerDiagData.events.slice().reverse();
+    var out = [];
+    var cats = ['CRASH', 'MEMORY', 'POWER', 'WEBVIEW', 'HTTP', 'JS', 'HEALTH', 'LIFECYCLE'];
+    for (var i = 0; i < evs.length; i++) {
+      var line = evs[i];
+      if (pickerDiagFilter !== 'ALL' && line.indexOf('[' + pickerDiagFilter + ']') === -1) continue;
+      var cls = 'pdiag-line';
+      for (var j = 0; j < cats.length; j++) {
+        if (line.indexOf('[' + cats[j] + ']') !== -1) { cls += ' ' + cats[j]; break; }
+      }
+      out.push('<div class="' + cls + '">' + escapeHtml(line) + '</div>');
+    }
+    box.innerHTML = out.length ? out.join('') : '<div class="pdiag-line">No events matching ' + escapeHtml(pickerDiagFilter) + '.</div>';
+  }
+
+  function renderPickerDiagnostics(d) {
+    pickerDiagData = d;
+    var envEl = document.getElementById('pickerDiagEnv');
+    if (envEl) envEl.textContent = d.env || '';
+    var m = d.live || {};
+    var dot = document.getElementById('pickerDiagDot');
+    if (dot) {
+      if (m.lowMem || d.lastUncleanExit) dot.className = 'pdiag-dot crit';
+      else if (m.availMb >= 0 && m.availMb < 185) dot.className = 'pdiag-dot warn';
+      else dot.className = 'pdiag-dot';
+    }
+    var fdWarn = (m.fds > 0 && m.fdLimit > 0 && m.fds > m.fdLimit * 0.65) ? 'crit' : (m.fds > 350 ? 'warn' : 'ok');
+    var memWarn = m.lowMem ? 'crit' : (m.availMb >= 0 && m.availMb < 185 ? 'warn' : 'ok');
+    var battWarn = (!m.ignoreBattOpt) ? 'warn' : 'ok';
+    var cardsEl = document.getElementById('pickerDiagCards');
+    if (cardsEl) {
+      cardsEl.innerHTML =
+        '<div class="pdiag-card"><div class="pdiag-card-in ok"><div class="pdiag-k">Uptime (Boot #' + escapeHtml('' + m.boot) + ')</div><div class="pdiag-v">' + fmtPickerUptime(m.uptimeSec) + '</div><div class="pdiag-s">Screen: ' + (m.screenOn ? 'ON' : 'OFF') + '</div></div></div>' +
+        '<div class="pdiag-card"><div class="pdiag-card-in ' + memWarn + '"><div class="pdiag-k">RAM (VmRSS / Peak)</div><div class="pdiag-v">' + escapeHtml('' + m.vmRssMb) + ' / ' + escapeHtml('' + m.vmPeakMb) + ' MB</div><div class="pdiag-s">Avail ' + escapeHtml('' + m.availMb) + 'MB' + (m.lowMem ? ' · LOW MEM!' : '') + '</div></div></div>' +
+        '<div class="pdiag-card"><div class="pdiag-card-in"><div class="pdiag-k">Native / Java Heap</div><div class="pdiag-v">' + escapeHtml('' + m.nativeMb) + ' / ' + escapeHtml('' + m.javaMb) + ' MB</div><div class="pdiag-s">Java Max: ' + escapeHtml('' + m.javaMaxMb) + ' MB</div></div></div>' +
+        '<div class="pdiag-card"><div class="pdiag-card-in ' + fdWarn + '"><div class="pdiag-k">FDs / Threads</div><div class="pdiag-v">' + escapeHtml('' + m.fds) + ' / ' + escapeHtml('' + m.threads) + '</div><div class="pdiag-s">FD Limit: ' + escapeHtml('' + m.fdLimit) + '</div></div></div>' +
+        '<div class="pdiag-card"><div class="pdiag-card-in"><div class="pdiag-k">HTTP Pool</div><div class="pdiag-v">' + escapeHtml('' + m.httpActive) + ' active</div><div class="pdiag-s">Queued: ' + escapeHtml('' + m.httpQueued) + '</div></div></div>' +
+        '<div class="pdiag-card"><div class="pdiag-card-in ' + battWarn + '"><div class="pdiag-k">Power &amp; Battery</div><div class="pdiag-v">' + escapeHtml('' + m.battPct) + '% (' + escapeHtml('' + m.plugged) + ')</div><div class="pdiag-s">Temp: ' + escapeHtml('' + m.battTempC) + 'C · OptOff: ' + (m.ignoreBattOpt ? 'YES' : 'NO') + '</div></div></div>';
+    }
+    var uBox = document.getElementById('pickerDiagUnclean');
+    if (uBox) {
+      if (d.lastUncleanExit) {
+        uBox.innerHTML = '<div class="pdiag-alert"><h4>Last Unclean Exit Snapshot (Pre-Death State)</h4><pre>' + escapeHtml(JSON.stringify(d.lastUncleanExit, null, 2)) + '</pre></div>';
+      } else {
+        uBox.innerHTML = '<div class="pdiag-alert clean"><h4>Clean Running State (No Unclean Exit)</h4><pre>JS State: ' + escapeHtml(m.jsState || '{}') + '</pre></div>';
+      }
+    }
+    var oBox = document.getElementById('pickerDiagOsExits');
+    if (oBox) {
+      if (d.osExitHistory && d.osExitHistory.length) {
+        var lines = [];
+        for (var k = 0; k < d.osExitHistory.length; k++) {
+          var x = d.osExitHistory[k];
+          lines.push(x.time + ' | ' + x.reason + ' (status=' + x.status + ', rss=' + x.rssMb + 'MB, pss=' + x.pssMb + 'MB) ' + (x.description || ''));
+        }
+        oBox.innerHTML = '<div class="pdiag-alert"><h4>Android OS Process Exit History</h4><pre>' + escapeHtml(lines.join('\n')) + '</pre></div>';
+      } else {
+        oBox.innerHTML = '';
+      }
+    }
+    renderPickerDiagLogs();
+  }
+
+  function loadPickerDiagnostics() {
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', '/api/diagnostics?t=' + Date.now(), true);
+    xhr.timeout = 5000;
+    xhr.onreadystatechange = function() {
+      if (xhr.readyState !== 4) return;
+      if (xhr.status === 200) {
+        try {
+          renderPickerDiagnostics(JSON.parse(xhr.responseText));
+        } catch (e) {}
+      } else {
+        var envEl = document.getElementById('pickerDiagEnv');
+        if (envEl) envEl.textContent = 'Diagnostics API unavailable right now.';
+      }
+    };
+    xhr.send();
+  }
+
+  function clearPickerDiagnostics() {
+    var xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/diagnostics/clear', true);
+    xhr.onreadystatechange = function() {
+      if (xhr.readyState === 4) loadPickerDiagnostics();
+    };
+    xhr.send();
+  }
+
   function fetchPickerWifiInfo() {
     var xhr = new XMLHttpRequest();
     xhr.open('GET', '/api/device-info', true);
@@ -7912,8 +8197,10 @@
           var u = (info && info.uploadUrl) ? info.uploadUrl : (location.origin + '/upload.html');
           var el1 = document.getElementById('pickerWifiUrl');
           var el2 = document.getElementById('pickerWifiBigUrl');
+          var el3 = document.getElementById('pickerDiagUrl');
           if (el1) el1.textContent = u;
           if (el2) el2.textContent = u;
+          if (el3) el3.textContent = u + '#diagnostics';
         } catch (e) {}
       }
     };
@@ -7928,8 +8215,10 @@
     var cntTop = document.getElementById('pickerWifiCount');
     if (cnt) cnt.textContent = '' + photos.length;
     if (cntTop) cntTop.textContent = photos.length + ' items';
+    switchPickerTab('photos');
     modal.className = 'hub-modal open';
     fetchPickerWifiInfo();
+    loadPickerDiagnostics();
     // Check if /picker.html is served (PC server mode vs standalone Android APK)
     var xhr = new XMLHttpRequest();
     xhr.open('HEAD', '/picker.html', true);
@@ -7948,6 +8237,10 @@
     xhr.send();
   }
   function closePhotoPicker() {
+    if (pickerDiagTimer) {
+      clearInterval(pickerDiagTimer);
+      pickerDiagTimer = null;
+    }
     document.getElementById('pickerModal').className = 'hub-modal';
     var frame = document.getElementById('pickerIframe');
     if (frame) frame.src = 'about:blank';
